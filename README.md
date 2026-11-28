@@ -300,12 +300,13 @@ Detection thresholds are centralized in `detection/rules.py` and can be tuned fo
 ---
 
 # Development Roadmap
+## Development Roadmap
 
 | Function | Description | Status |
 |---|---|---|
 | Function 1 | Packet Capture & Network Analysis | Completed |
-| Function 2 | Data Preprocessing & Feature Extraction | Core tests passed |
-| Function 3 | Detection Rules & Security Research | Core analyzers implemented; PCAP validation ongoing |
+| Function 2 | Data Preprocessing & Feature Extraction | Completed |
+| Function 3 | Detection Rules & Security Research | Completed |
 | Function 4 | Machine Learning | Deferred |
 | Function 5 | AI Security Assistant | Planned |
 | Function 6 | Backend & Dashboard | Planned |
