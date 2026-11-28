@@ -192,6 +192,14 @@ TRAWIQ-Security/
 │   └── feature_extraction.py
 │
 ├── detection/
+│   ├── tcp_analyzer.py
+│   ├── udp_analyzer.py
+│   ├── icmp_analyzer.py
+│   ├── arp_analyzer.py
+│   ├── dns_analyzer.py
+│   ├── rules.py
+│   ├── alert_manager.py
+│   └── detector.py
 ├── ml_models/
 ├── ai_assistant/
 ├── backend/
@@ -253,13 +261,51 @@ The flow extraction module searches for PCAP files inside `data/raw/` and saves 
 
 ---
 
+# Function 3: Detection Rules & Security Research
+
+**Status: Core protocol analyzers and initial unit tests implemented; validation on additional real-world PCAP files is still required.**
+
+The detection layer analyzes the captured PCAP directly and does not duplicate Function 2 flow feature extraction.
+
+### Implemented protocol analysis
+
+- **TCP:** Flow/session tracking, handshake validation, SYN flood detection, retransmission de-duplication, and TCP flag anomaly indicators.
+- **UDP:** Packet-rate analysis, UDP flood indicators, distributed destination-rate indicators, and UDP destination-port scan indicators.
+- **ICMP / ICMPv6:** Echo-request flood indicators, ping-sweep indicators, and ICMPv6 Neighbor Discovery message statistics.
+- **ARP:** IP-to-MAC conflict indicators, ARP scan indicators, and gratuitous ARP burst indicators.
+- **DNS:** Query/response statistics, query-rate and NXDOMAIN burst indicators, and conservative long/high-entropy query-name indicators for possible DNS tunneling.
+- **Alert management:** Normalized alert schema, severity summaries, time-bucket de-duplication, and optional JSON export.
+- **Integrated engine:** Runs the protocol analyzers against one PCAP and combines their alerts. DNS is an application-layer view of TCP/UDP traffic and is not counted again in the network packet total.
+
+### Run the integrated detection engine
+
+```powershell
+python -m detection.detector --pcap data/processed/live_capture.pcap
+```
+
+Optionally export normalized alerts:
+
+```powershell
+python -m detection.detector --pcap data/processed/live_capture.pcap --alerts-json data/processed/detection_alerts.json
+```
+
+### Run the detection tests
+
+```powershell
+python -m unittest tests.test_tcp_syn_flood -v
+```
+
+Detection thresholds are centralized in `detection/rules.py` and can be tuned for the monitored environment. A rule alert is an indicator for investigation, not by itself proof that an attack occurred.
+
+---
+
 # Development Roadmap
 
 | Function | Description | Status |
 |---|---|---|
 | Function 1 | Packet Capture & Network Analysis | Completed |
 | Function 2 | Data Preprocessing & Feature Extraction | Core tests passed |
-| Function 3 | Detection Rules & Security Research | Planned |
+| Function 3 | Detection Rules & Security Research | Core analyzers implemented; PCAP validation ongoing |
 | Function 4 | Machine Learning | Deferred |
 | Function 5 | AI Security Assistant | Planned |
 | Function 6 | Backend & Dashboard | Planned |
@@ -270,7 +316,7 @@ The flow extraction module searches for PCAP files inside `data/raw/` and saves 
 
 TRAWIQ Security is currently under development.
 
-Functions 1 and 2 have reached their current implementation and testing milestones. Further validation and integration will be performed before moving toward a complete intrusion detection system.
+Functions 1 and 2 have reached their current implementation and testing milestones. Function 3 now has core protocol analyzers and initial unit tests; further validation on representative traffic and integration will be performed before treating the detection layer as production-ready.
 
 **Project Name:** TRAWIQ Security
 
