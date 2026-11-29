@@ -1,44 +1,49 @@
-# TRAWIQ Security Dashboard
+# TRAWIQ Security SOC Dashboard
 
-A lightweight, dependency-free SOC dashboard for the TRAWIQ FastAPI backend.
+The current SOC dashboard is served by the FastAPI backend. It is not a separate unauthenticated static application.
 
-## Features
-- Alert totals, new-alert count, and alerts created in the last 24 hours.
-- Recent captured network flows and ML/rule prediction events.
-- Severity and status summaries.
-- Filterable alert list, alert detail inspection, and workflow status updates.
-- Manual refresh and optional 30/60-second refresh.
-- Responsive layout; no Node.js build step is required.
+## Start locally (Windows PowerShell)
 
-## Run locally (Windows PowerShell)
+### Terminal 1 — backend
 
-Terminal 1 — start the backend using backend/README.md. From the backend/ directory:
+```powershell
+cd E:\\TRAWIQ-Security\\backend
+python -m pip install -r requirements.txt
+python -m alembic upgrade head
+python -m uvicorn main:app --host 127.0.0.1 --port 8000
+```
 
-    uvicorn main:app --host 127.0.0.1 --port 8000
+Open `http://127.0.0.1:8000/`, sign in with the configured operator account, and open the SOC dashboard.
 
-Terminal 2 — from the repository root:
+### Terminal 2 — live sensor
 
-    python dashboard/server.py
+From the repository root:
 
-Open http://127.0.0.1:5500 in the browser. The dashboard server serves this folder and proxies /api/* and /health* requests to http://127.0.0.1:8000, avoiding browser CORS configuration for local development.
+```powershell
+cd E:\\TRAWIQ-Security
+$line = Get-Content .\\backend\\.env |
+  Where-Object { $_ -match '^INGEST_API_KEY=' } |
+  Select-Object -Last 1
+if (-not $line) { throw "INGEST_API_KEY is missing from backend/.env" }
+$env:TRAWIQ_INGEST_API_KEY = $line.Substring("INGEST_API_KEY=".Length)
+python main.py live-ml --backend-url http://127.0.0.1:8000
+```
 
-If the backend uses a different local port:
+Keep the sensor process running. It sends an authenticated heartbeat every five seconds and reports the adapters Scapy discovers on that machine. The dashboard's interface selector is enabled only while the latest heartbeat is no older than 30 seconds. Choosing a capture-capable adapter sends the change request automatically; the agent applies it on its next heartbeat.
 
-    python dashboard/server.py --backend http://127.0.0.1:8010
+On Windows, live capture requires Npcap and suitable permissions. Run PowerShell as Administrator when the capture driver requires elevation. The sensor can only capture traffic visible to the selected adapter; selecting Wi-Fi does not make the laptop see every device's unicast traffic on the access point.
 
-The dashboard binds to loopback only by default and rejects non-loopback bind addresses. Do not expose this development server to an untrusted network. The backend API currently has no dashboard authentication layer; run it only in a trusted local development environment.
+## Dashboard status meanings
 
-## API endpoints used
-- GET /api/v1/dashboard/stats?recent_limit=10
-- GET /api/v1/dashboard/activity?limit=20
-- GET /api/v1/alerts?limit=25&sort_by=created_at&sort_order=desc
-- GET /api/v1/alerts/{alert_id}
-- PATCH /api/v1/alerts/{alert_id} with a JSON status value such as investigating.
-- POST /assistant/explain (local dashboard server) for offline rule-based triage guidance.
+- **SENSOR ONLINE** — a sensor heartbeat arrived within the last 30 seconds.
+- **SENSOR OFFLINE** — the sensor has not checked in recently; adapter changes are disabled until it reconnects.
+- **INTERFACE SWITCH PENDING** — the server recorded the requested adapter and is waiting for the running agent to acknowledge it.
+- **FLOW FEED IDLE** — no completed bidirectional flows have been stored yet. This is separate from sensor heartbeat status.
 
-## Limitations
-- This is a read/triage interface, not a packet-capture console.
-- It displays flows, predictions, and alerts persisted by the backend; it does not itself ingest PCAP files or run the ML model.
-- Start live ingestion separately with `python main.py live-ml --interface "Wi-Fi" --backend-url http://127.0.0.1:8000`.
-- The backend must be configured, migrated, and running before dashboard data can load.
-- Status changes are sent to the backend immediately.
+The dashboard displays completed flows, not individual packets. A flow appears after the flow manager closes it (for example, TCP termination or an idle timeout); therefore, a quiet network can have an online sensor and an idle flow feed at the same time.
+
+## Security and deployment
+
+The dashboard, operator APIs, and API documentation are protected by a signed operator session. Sensor heartbeat and telemetry ingestion use the separate `INGEST_API_KEY` header. The current prototype uses one shared sensor-ingestion key and one configured operator account; it does not yet provide tenant isolation or per-customer sensor credentials. Do not expose it as a multi-customer production SOC until those controls are implemented.
+
+`dashboard/server.py` is a legacy local helper and is not the supported startup path for the current authenticated dashboard.
