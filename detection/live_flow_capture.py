@@ -90,7 +90,7 @@ def main(argv=None):
     )
     parser.add_argument(
         "--interface",
-        help="Interface name (for example: Wi-Fi). Prompts when omitted.",
+        help="Optional interface override. Automatically detects the default active adapter when omitted.",
     )
     parser.add_argument(
         "--backend-url",
@@ -136,8 +136,11 @@ def main(argv=None):
                     f"Interface not found: {args.interface}"
                 )
         else:
-            choice = int(input("\nSelect interface number: "))
-            selected = interface_manager.select_interface(choice)
+            selected = interface_manager.get_default_interface()
+            print("\n[AUTO INTERFACE DETECTION]")
+            print("Selected active adapter:", selected.name)
+            print("Adapter description:", getattr(selected, "description", "Unknown"))
+            print("Adapter IPv4:", getattr(selected, "ip", None) or "Not available")
     except (ValueError, TypeError) as error:
         print("Invalid interface selection:", error)
         return 2
