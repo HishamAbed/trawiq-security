@@ -265,13 +265,13 @@ See [Backend README](backend/README.md) for database configuration, migrations, 
 
 ### Dashboard
 
-The `dashboard/` folder contains a dependency-free HTML/CSS/JavaScript SOC dashboard:
-- Alert totals, new alerts, and last-24-hour count.
-- Severity and status summaries.
-- Alert filtering and pagination.
-- Alert detail inspection and offline analyst explanation.
-- Alert workflow status updates.
-- Manual and optional timed refresh.
+The `dashboard/` folder contains the dependency-free SOC dashboard served by the FastAPI backend:
+- Overview, alert queue, detections, completed network flows, threat hunt, and analyst actions.
+- Sensor registry showing machine name, adapter category, IPv4/MAC, active adapter, requested adapter, and heartbeat age.
+- Adapter selection with automatic request submission; the running sensor applies the change on its next heartbeat.
+- Alert inspection, filtering, status updates, and manual/automatic refresh.
+
+`FLOW FEED IDLE` means no completed flows have arrived yet; it does not mean the backend is disconnected. `SENSOR OFFLINE` means the dashboard has not received a sensor heartbeat in the last 30 seconds.
 
 For a single-machine demo, copy `backend/.env.example` to `backend/.env`, set unique `ADMIN_PASSWORD`, `SESSION_SECRET`, and `INGEST_API_KEY` values, run migrations, and start the backend:
 
@@ -302,12 +302,16 @@ python main.py live-ml --interface "Wi-Fi"
 Send completed live flows and V4 predictions to the local backend/dashboard:
 
 ```powershell
-$env:TRAWIQ_INGEST_API_KEY = "the-same-value-as-backend-INGEST_API_KEY"
-$env:TRAWIQ_INGEST_API_KEY = "<same value as backend/.env INGEST_API_KEY>"
-cd ..
-$env:TRAWIQ_INGEST_API_KEY = "<same value as backend/.env INGEST_API_KEY>"
-python main.py live-ml --interface "Wi-Fi" --backend-url http://127.0.0.1:8000
+# Run from the repository root, with the backend already running.
+$line = Get-Content .\\backend\\.env |
+  Where-Object { $_ -match '^INGEST_API_KEY=' } |
+  Select-Object -Last 1
+if (-not $line) { throw "INGEST_API_KEY is missing from backend/.env" }
+$env:TRAWIQ_INGEST_API_KEY = $line.Substring("INGEST_API_KEY=".Length)
+python main.py live-ml --backend-url http://127.0.0.1:8000
 ```
+
+The sensor auto-detects the computer's current default-route adapter when `--interface` is omitted. Keep this process running; the dashboard can only request an adapter change while the sensor is online. A completed flow appears after the flow manager closes it (for example, TCP termination or an idle timeout), so light traffic may leave the feed idle.
 
 Non-BENIGN ML predictions are stored as unconfirmed telemetry by default and do not automatically create attack alerts.
 
@@ -329,9 +333,18 @@ Run the repository test suite:
 python -m pytest -q
 ```
 
-A previous local run completed with **24 passed, 28 warnings** before the latest alert-explainer and integrated-detection regression tests were added. Those newly added tests still need to be run in the local project environment. Scapy DNS deprecation warnings were present in the earlier run.
+GitHub Actions runs the root suite in `tests/` and the backend suite in `backend/tests/` on pushes and pull requests to `main`. To reproduce both locally:
 
-Backend tests are maintained separately under `backend/tests/` and should be run from the `backend/` directory using its own requirements and database test configuration.
+```powershell
+python -m pip install -r requirements.txt
+python -m pytest -q tests
+
+cd backend
+python -m pip install -r requirements.txt
+python -m pytest -q
+```
+
+The backend tests use an isolated in-memory SQLite database unless an optional `TEST_DATABASE_URL` is configured.
 
 ---
 

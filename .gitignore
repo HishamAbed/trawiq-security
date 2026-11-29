@@ -11,3 +11,6 @@ data/processed/
 *.db
 *.sqlite
 *.sqlite3
+
+.pytest_cache/
+*.log
