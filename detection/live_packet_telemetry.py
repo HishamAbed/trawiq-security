@@ -74,8 +74,14 @@ def summarize_packet(packet: Any, interface: Any) -> dict:
     else:
         direction = "OBSERVED"
 
+    packet_time = getattr(packet, "time", None)
+    try:
+        observed_at = datetime.fromtimestamp(float(packet_time), tz=timezone.utc)
+    except (TypeError, ValueError, OSError):
+        observed_at = datetime.now(timezone.utc)
+
     return {
-        "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "timestamp": observed_at.isoformat().replace("+00:00", "Z"),
         "interface_name": str(getattr(interface, "name", "unknown") or "unknown"),
         "direction": direction,
         "src_ip": src_ip,
