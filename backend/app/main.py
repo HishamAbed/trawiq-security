@@ -47,7 +47,18 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         path = request.url.path
         method = request.method.upper()
 
-        if path in INGEST_PATHS and method == "POST":
+        if path == "/auth/login" and method == "POST":
+            origin = request.headers.get("origin")
+            host = request.headers.get("host", "").lower()
+            if origin:
+                from urllib.parse import urlsplit
+                if urlsplit(origin).netloc.lower() != host:
+                    response = JSONResponse(status_code=403, content={"detail": "Cross-origin request rejected."})
+                else:
+                    response = await call_next(request)
+            else:
+                response = await call_next(request)
+        elif path in INGEST_PATHS and method == "POST":
             expected = settings.ingest_api_key or ""
             supplied = request.headers.get("x-trawiq-ingest-key", "")
             if not expected or not secrets.compare_digest(supplied, expected):
@@ -88,6 +99,18 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
                     response = await call_next(request)
         else:
             response = await call_next(request)
+
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+        )
+        if settings.app_env == "production":
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        if path.startswith("/api/") or path.startswith("/auth/") or path == "/dashboard":
+            response.headers["Cache-Control"] = "no-store"
 
         duration_ms = (time.perf_counter() - start) * 1000.0
         logger.info("%s %s -> %s (%.2f ms)", method, path, response.status_code, duration_ms)
