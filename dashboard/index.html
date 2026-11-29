@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="TRAWIQ Security network intrusion detection dashboard">
+  <title>TRAWIQ Security | SOC Dashboard</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#111c2e;--panel2:#17243a;--line:#263750;--text:#e7eef8;--muted:#91a4bd;--teal:#36c6bd;--red:#ff667a;--amber:#f6bd60;--green:#52d49a}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,Segoe UI,Arial,sans-serif}
+    header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px max(20px,calc((100vw - 1240px)/2));border-bottom:1px solid var(--line);background:#0e1929}
+    .brand{font-size:20px;font-weight:800;letter-spacing:.06em}.brand span{color:var(--teal)}.sub{color:var(--muted);font-size:12px}
+    main{max-width:1240px;margin:26px auto;padding:0 20px}.toolbar,.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+    label{display:grid;gap:5px;color:var(--muted);font-size:12px}input,select,button{font:inherit;border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--panel2);color:var(--text)}
+    input{min-width:260px}button{cursor:pointer;font-weight:650}button.primary{background:var(--teal);color:#062222;border-color:var(--teal)}button:disabled{opacity:.5;cursor:wait}
+    .status{margin:14px 0;color:var(--muted);font-size:13px}.status.error{color:var(--red)}.status.ok{color:var(--green)}
+    .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:22px 0}
+    .card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}.card .value{font-size:30px;font-weight:800;margin-top:5px}.card .name{color:var(--muted);font-size:13px}
+    .panel{margin:16px 0}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}h1{font-size:24px;margin:0}h2{font-size:17px;margin:0}
+    .table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle}th{font-size:12px;color:var(--muted);font-weight:650}td{font-size:13px}
+    .pill{display:inline-block;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:750;background:var(--panel2);text-transform:uppercase}
+    .critical,.high{color:var(--red)}.medium{color:var(--amber)}.low,.info{color:var(--teal)}.new{color:var(--amber)}.resolved{color:var(--green)}
+    .actions{display:flex;gap:7px;flex-wrap:wrap}.small{padding:6px 9px;font-size:12px}.empty{text-align:center;color:var(--muted);padding:30px}
+    .charts{display:grid;grid-template-columns:1fr 1fr;gap:14px}.bar-row{display:grid;grid-template-columns:100px 1fr 35px;gap:10px;align-items:center;margin:10px 0;font-size:12px;color:var(--muted)}.bar{height:9px;background:var(--panel2);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal);border-radius:99px}
+    dialog{width:min(760px,calc(100% - 24px));max-height:85vh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:22px}dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#c7d7eb;background:#0a1422;padding:14px;border-radius:9px}
+    @media(max-width:800px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.charts{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
+    @media(max-width:460px){.cards{grid-template-columns:1fr 1fr}.card{padding:13px}.card .value{font-size:24px}input{min-width:100%}}
+  </style>
+</head>
+<body>
+<header>
+  <div><div class="brand">TRAWIQ <span>SECURITY</span></div><div class="sub">Think Beyond Traffic · Network Threat Monitoring</div></div>
+  <div class="sub">SOC DASHBOARD · API CONNECTED VIEW</div>
+</header>
+<main>
+  <div class="panel">
+    <div class="panel-head"><div><h1>Security Overview</h1><div class="sub">Live data from the TRAWIQ Backend API</div></div><button class="primary" id="refresh">Refresh data</button></div>
+    <div class="toolbar">
+      <label>Backend API URL<input id="apiBase" value="http://localhost:8000" spellcheck="false"></label>
+      <label>Auto refresh<select id="autoRefresh"><option value="0">Off</option><option value="30">Every 30 seconds</option><option value="60">Every minute</option></select></label>
+    </div>
+    <div id="status" class="status">Not connected. Press “Refresh data” to connect.</div>
+  </div>
+
+  <section class="cards" aria-label="Alert statistics">
+    <div class="card"><div class="name">Total alerts</div><div class="value" id="total">—</div></div>
+    <div class="card"><div class="name">New alerts</div><div class="value" id="new">—</div></div>
+    <div class="card"><div class="name">Last 24 hours</div><div class="value" id="last24">—</div></div>
+    <div class="card"><div class="name">Recent alert records</div><div class="value" id="recentCount">—</div></div>
+  </section>
+
+  <section class="charts">
+    <div class="panel"><div class="panel-head"><h2>Alerts by severity</h2></div><div id="severityBars" class="empty">No data loaded</div></div>
+    <div class="panel"><div class="panel-head"><h2>Alerts by status</h2></div><div id="statusBars" class="empty">No data loaded</div></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Alert queue</h2><span class="sub" id="totalLabel"></span></div>
+    <div class="filters">
+      <label>Status<select id="statusFilter"><option value="">All statuses</option><option>new</option><option>investigating</option><option>resolved</option><option value="false_positive">false positive</option></select></label>
+      <label>Severity<select id="severityFilter"><option value="">All severities</option><option>critical</option><option>high</option><option>medium</option><option>low</option><option>unknown</option></select></label>
+      <label>Rows<select id="limit"><option>10</option><option selected>25</option><option>50</option></select></label>
+      <button id="applyFilters" class="small">Apply filters</button>
+    </div>
+    <div class="table-wrap">
+      <table><thead><tr><th>ID</th><th>Attack type</th><th>Severity</th><th>Status</th><th>Source</th><th>Destination</th><th>Occurrences</th><th>Created</th><th>Actions</th></tr></thead>
+      <tbody id="alertsBody"><tr><td colspan="9" class="empty">Connect to the API to load alerts.</td></tr></tbody></table>
+    </div>
+  </section>
+</main>
+
+<dialog id="detailDialog">
+  <div class="panel-head"><h2 id="detailTitle">Alert details</h2><button id="closeDetail" class="small">Close</button></div>
+  <pre id="detailBody">Loading…</pre>
+</dialog>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let timer = null;
+  let currentAlerts = [];
+  const baseUrl = () => $("apiBase").value.trim().replace(/\/+$/, "");
+  const setStatus = (message, kind = "") => {
+    $("status").textContent = message;
+    $("status").className = "status " + kind;
+  };
+  const safe = (value) => value === null || value === undefined || value === "" ? "—" : String(value);
+  const dateText = (value) => {
+    if (!value) return "—";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+  };
+  async function api(path, options = {}) {
+    const response = await fetch(baseUrl() + path, {
+      ...options,
+      headers: {"Content-Type":"application/json", ...(options.headers || {})}
+    });
+    const text = await response.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    if (!response.ok) {
+      const detail = data && data.detail ? data.detail : response.statusText;
+      throw new Error("API " + response.status + ": " + detail);
+    }
+    return data;
+  }
+  function renderBars(targetId, values) {
+    const entries = Object.entries(values || {}).sort((a,b) => b[1]-a[1]);
+    const max = Math.max(1, ...entries.map(([,value]) => Number(value) || 0));
+    const target = $(targetId);
+    target.replaceChildren();
+    if (!entries.length) { target.className = "empty"; target.textContent = "No alert data"; return; }
+    target.className = "";
+    for (const [name, value] of entries) {
+      const row = document.createElement("div"); row.className = "bar-row";
+      const label = document.createElement("span"); label.textContent = name;
+      const track = document.createElement("span"); track.className = "bar";
+      const fill = document.createElement("i"); fill.style.width = (Math.max(0, Number(value)||0) / max * 100) + "%"; track.append(fill);
+      const count = document.createElement("strong"); count.textContent = value;
+      row.append(label, track, count); target.append(row);
+    }
+  }
+  function renderStats(stats) {
+    $("total").textContent = safe(stats.total_alerts);
+    $("new").textContent = safe(stats.new_alerts);
+    $("last24").textContent = safe(stats.alerts_last_24h);
+    $("recentCount").textContent = Array.isArray(stats.recent_alerts) ? stats.recent_alerts.length : "—";
+    renderBars("severityBars", stats.alerts_by_severity);
+    renderBars("statusBars", stats.alerts_by_status);
+  }
+  function renderAlerts(payload) {
+    currentAlerts = Array.isArray(payload.items) ? payload.items : [];
+    $("totalLabel").textContent = safe(payload.total) + " matching alert(s)";
+    const body = $("alertsBody"); body.replaceChildren();
+    if (!currentAlerts.length) {
+      const row = body.insertRow(); const cell = row.insertCell(); cell.colSpan = 9; cell.className = "empty"; cell.textContent = "No alerts match these filters."; return;
+    }
+    for (const alert of currentAlerts) {
+      const row = body.insertRow();
+      const values = [alert.id, alert.attack_type, alert.severity, alert.status,
+        alert.src_ip, alert.dst_ip, alert.occurrence_count, dateText(alert.created_at)];
+      values.forEach((value, index) => {
+        const cell = row.insertCell(); cell.textContent = safe(value);
+        if (index === 2 || index === 3) {
+          const pill = document.createElement("span"); pill.className = "pill " + String(value || "").toLowerCase(); pill.textContent = safe(value); cell.replaceChildren(pill);
+        }
+      });
+      const actions = row.insertCell(); actions.className = "actions";
+      const detail = document.createElement("button"); detail.className = "small"; detail.textContent = "Details";
+      detail.addEventListener("click", () => showDetails(alert.id));
+      const status = document.createElement("select"); status.className = "small";
+      ["new","investigating","resolved","false_positive"].forEach(value => {
+        const option = document.createElement("option"); option.value = value; option.textContent = value.replace("_"," "); option.selected = value === alert.status; status.append(option);
+      });
+      status.addEventListener("change", () => updateStatus(alert.id, status.value));
+      actions.append(detail, status);
+    }
+  }
+  async function refresh() {
+    $("refresh").disabled = true;
+    setStatus("Connecting to backend…");
+    try {
+      const [stats, alerts] = await Promise.all([
+        api("/api/v1/dashboard/stats?recent_limit=10"),
+        loadAlerts()
+      ]);
+      renderStats(stats); renderAlerts(alerts);
+      setStatus("Connected · data refreshed at " + new Date().toLocaleTimeString(), "ok");
+    } catch (error) {
+      setStatus(error.message + " · Check that the backend is running and browser access is allowed.", "error");
+    } finally { $("refresh").disabled = false; }
+  }
+  async function loadAlerts() {
+    const params = new URLSearchParams({limit:$("limit").value, sort_by:"created_at", sort_order:"desc"});
+    if ($("statusFilter").value) params.set("status", $("statusFilter").value);
+    if ($("severityFilter").value) params.set("severity", $("severityFilter").value);
+    return api("/api/v1/alerts?" + params.toString());
+  }
+  async function showDetails(id) {
+    $("detailTitle").textContent = "Alert #" + id;
+    $("detailBody").textContent = "Loading…";
+    $("detailDialog").showModal();
+    try {
+      const result = await api("/api/v1/alerts/" + encodeURIComponent(id));
+      $("detailBody").textContent = JSON.stringify(result, null, 2);
+    } catch (error) { $("detailBody").textContent = error.message; }
+  }
+  async function updateStatus(id, status) {
+    try {
+      await api("/api/v1/alerts/" + encodeURIComponent(id), {method:"PATCH", body:JSON.stringify({status})});
+      setStatus("Alert #" + id + " updated to " + status + ".", "ok");
+      await refresh();
+    } catch (error) { setStatus(error.message, "error"); await refresh(); }
+  }
+  function configureTimer() {
+    if (timer) clearInterval(timer);
+    const seconds = Number($("autoRefresh").value);
+    if (seconds > 0) timer = setInterval(refresh, seconds * 1000);
+  }
+  $("refresh").addEventListener("click", refresh);
+  $("applyFilters").addEventListener("click", async () => {
+    try { renderAlerts(await loadAlerts()); } catch (error) { setStatus(error.message, "error"); }
+  });
+  $("autoRefresh").addEventListener("change", configureTimer);
+  $("closeDetail").addEventListener("click", () => $("detailDialog").close());
+  refresh();
+})();
+</script>
+</body>
+</html>
