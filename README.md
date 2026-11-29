@@ -275,7 +275,7 @@ The `dashboard/` folder contains a dependency-free HTML/CSS/JavaScript SOC dashb
 
 For a single-machine demo, copy `backend/.env.example` to `backend/.env`, set unique `ADMIN_PASSWORD`, `SESSION_SECRET`, and `INGEST_API_KEY` values, run migrations, and start the backend:
 
-Open `http://127.0.0.1:8000/`. Visitors see the TRAWIQ login screen; the SOC dashboard, alert APIs, and documentation require a signed operator session. The legacy `dashboard/server.py` is for local-only development and must not be exposed to a network.
+Open `http://127.0.0.1:8000/`. Visitors see the TRAWIQ login screen; the SOC dashboard, alert APIs, and documentation require a signed operator session. This first release uses one configured operator account (`ADMIN_USERNAME` / `ADMIN_PASSWORD`); do not share it beyond trusted operators. The legacy `dashboard/server.py` is for local-only development and must not be exposed to a network.
 
 ---
 
@@ -303,6 +303,7 @@ Send completed live flows and V4 predictions to the local backend/dashboard:
 
 ```powershell
 $env:TRAWIQ_INGEST_API_KEY = "the-same-value-as-backend-INGEST_API_KEY"
+$env:TRAWIQ_INGEST_API_KEY = "<same value as backend/.env INGEST_API_KEY>"
 python main.py live-ml --interface "Wi-Fi" --backend-url http://127.0.0.1:8000
 ```
 
@@ -384,6 +385,8 @@ Terminal 1 — backend:
 ```powershell
 cd backend
 Copy-Item .env.example .env
+# Generate three different random values, then paste them into backend/.env:
+python -c "import secrets; print('ADMIN_PASSWORD='+secrets.token_urlsafe(24)); print('SESSION_SECRET='+secrets.token_urlsafe(48)); print('INGEST_API_KEY='+secrets.token_urlsafe(48))"
 python -m pip install -r requirements.txt
 alembic upgrade head
 uvicorn main:app --host 127.0.0.1 --port 8000
