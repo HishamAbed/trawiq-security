@@ -269,7 +269,7 @@ The `dashboard/` folder contains a dependency-free HTML/CSS/JavaScript SOC dashb
 - Alert totals, new alerts, and last-24-hour count.
 - Severity and status summaries.
 - Alert filtering and pagination.
-- Alert detail inspection.
+- Alert detail inspection and offline analyst explanation.
 - Alert workflow status updates.
 - Manual and optional timed refresh.
 
