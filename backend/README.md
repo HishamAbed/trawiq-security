@@ -50,6 +50,7 @@ backend/
 │   │   ├── common.py
 │   │   ├── flow.py
 │   │   ├── detection.py
+│   │   ├── sensor.py
 │   │   ├── alert.py
 │   │   └── dashboard.py
 │   └── services/
@@ -66,6 +67,7 @@ backend/
     ├── test_alert_engine.py
     ├── test_alerts.py
     ├── test_dashboard.py
+    ├── test_sensors.py
     └── test_migrations.py
 ```
 
