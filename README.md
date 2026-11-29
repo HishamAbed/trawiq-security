@@ -265,13 +265,13 @@ See [Backend README](backend/README.md) for database configuration, migrations, 
 
 ### Dashboard
 
-The `dashboard/` folder contains a dependency-free HTML/CSS/JavaScript SOC dashboard:
-- Alert totals, new alerts, and last-24-hour count.
-- Severity and status summaries.
-- Alert filtering and pagination.
-- Alert detail inspection and offline analyst explanation.
-- Alert workflow status updates.
-- Manual and optional timed refresh.
+The `dashboard/` folder contains the dependency-free SOC dashboard served by the FastAPI backend:
+- Overview, alert queue, detections, completed network flows, threat hunt, and analyst actions.
+- Sensor registry showing machine name, adapter category, IPv4/MAC, active adapter, requested adapter, and heartbeat age.
+- Adapter selection with automatic request submission; the running sensor applies the change on its next heartbeat.
+- Alert inspection, filtering, status updates, and manual/automatic refresh.
+
+`FLOW FEED IDLE` means no completed flows have arrived yet; it does not mean the backend is disconnected. `SENSOR OFFLINE` means the dashboard has not received a sensor heartbeat in the last 30 seconds.
 
 For a single-machine demo, copy `backend/.env.example` to `backend/.env`, set unique `ADMIN_PASSWORD`, `SESSION_SECRET`, and `INGEST_API_KEY` values, run migrations, and start the backend:
 
