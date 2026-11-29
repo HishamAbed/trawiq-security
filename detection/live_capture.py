@@ -11,16 +11,51 @@ class LiveCapture:
         self.interfaces = list(conf.ifaces.values())
         self.packet_count = 0
 
-    def get_interfaces(self):
-        results = []
+    @staticmethod
+    def _interface_category(name, description):
+        """Classify an adapter for a human-friendly dashboard selector."""
+        text = f"{name} {description}".lower()
+        if any(token in text for token in ("loopback", "npcap loopback")):
+            return "loopback"
+        if any(token in text for token in ("wi-fi", "wifi", "wireless", "802.11", "wlan")):
+            return "wifi"
+        if any(token in text for token in ("ethernet", "gigabit", "802.3", "lan", "eth")):
+            return "ethernet"
+        if any(token in text for token in ("vpn", "wireguard", "tap-", "tun-", "zerotier", "tailscale")):
+            return "vpn"
+        if "bluetooth" in text:
+            return "bluetooth"
+        return "other"
 
+    def get_interfaces(self):
+        """Return all discovered interfaces and enough metadata for safe selection."""
+        default_name = None
+        try:
+            default_interface, source_ip, _gateway = conf.route.route("0.0.0.0")
+            if default_interface is not None and source_ip not in {
+                None, "", "0.0.0.0", "127.0.0.1"
+            }:
+                default_name = getattr(default_interface, "name", None)
+        except Exception:
+            pass
+
+        results = []
         for index, interface in enumerate(self.interfaces, start=1):
+            name = str(getattr(interface, "name", "") or "")
+            description = str(getattr(interface, "description", "") or "")
+            category = self._interface_category(name, description)
+            can_capture = bool(name) and category != "loopback" and "pseudo-interface" not in (
+                name + " " + description
+            ).lower()
             results.append({
                 "number": index,
-                "name": interface.name,
-                "description": interface.description,
+                "name": name,
+                "description": description,
                 "ip": getattr(interface, "ip", None),
                 "mac": getattr(interface, "mac", None),
+                "category": category,
+                "default_route": name == default_name,
+                "can_capture": can_capture,
             })
 
         return results
@@ -74,7 +109,9 @@ class LiveCapture:
         print("=" * 75)
 
         for item in interfaces:
-            print(f"\n[{item['number']}] {item['name']}")
+            default_tag = " · DEFAULT ROUTE" if item.get("default_route") else ""
+            capture_tag = "" if item.get("can_capture") else " · NOT CAPTURE-SELECTABLE"
+            print(f"\n[{item['number']}] {item['name']} ({item.get('category', 'other').upper()}){default_tag}{capture_tag}")
             print(f"    Description: {item['description']}")
             print(f"    IPv4: {item['ip'] or 'Not available'}")
             print(f"    MAC: {item['mac'] or 'Not available'}")
