@@ -18,10 +18,10 @@ main{max-width:1500px;margin:auto;padding:28px clamp(14px,3vw,42px) 60px}.eyebro
 .network{min-height:240px;position:relative;overflow:hidden;background:radial-gradient(ellipse,#103047 0,#0a1826 70%);border:1px solid #1a3448;border-radius:13px}.network svg{width:100%;height:240px}.network .link{stroke:#2b667b;stroke-width:1.2;stroke-dasharray:5 7;animation:dash 7s linear infinite}.network .node{fill:#102d40;stroke:var(--cyan);stroke-width:2}.network .core{fill:#123d4b;stroke:var(--cyan);stroke-width:2}.network text{fill:#b9d3e0;font-size:10px}@keyframes dash{to{stroke-dashoffset:-100}}
 .section-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #1c3448;white-space:nowrap}th{font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}td{font-size:12px}.pill{display:inline-block;border-radius:999px;padding:3px 8px;font-size:10px;font-weight:800;background:#183247;text-transform:uppercase}.critical,.high{color:var(--red)}.medium,.new{color:var(--amber)}.low,.info{color:var(--cyan)}.resolved{color:var(--green)}.actions{display:flex;gap:6px}.small{padding:6px 8px;font-size:10px}.empty{text-align:center;color:var(--muted);padding:25px}.bar-row{display:grid;grid-template-columns:100px 1fr 30px;gap:9px;align-items:center;margin:10px 0;font-size:11px;color:var(--muted)}.bar{height:7px;background:#183047;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#188b99,var(--cyan));border-radius:99px}
 .filters{display:flex;flex-wrap:wrap;gap:9px;align-items:end;margin-bottom:14px}dialog{width:min(760px,calc(100% - 24px));max-height:85vh;overflow:auto;background:#0d1b2b;color:var(--text);border:1px solid var(--line);border-radius:14px;padding:22px}dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#c7d7eb;background:#081522;padding:14px;border-radius:9px}
-@media(max-width:900px){.grid-top,.section-grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){header{height:auto;padding:14px;align-items:flex-start}.head-right{font-size:9px}.hero{align-items:flex-start;flex-direction:column}.gauges{gap:7px}.gauge{width:112px;height:112px}.metric-value{font-size:22px}.metrics{gap:8px}.panel{padding:13px}input{min-width:100%}}
+.wifi-chip{display:flex;align-items:center;gap:9px;padding:7px 11px;border:1px solid #245064;border-radius:12px;background:#0b2434;color:var(--cyan)}.wifi-icon{font-size:25px;line-height:1}.wifi-chip b,.wifi-chip small{display:block}.wifi-chip b{font-size:10px;letter-spacing:.1em}.wifi-chip small{font-size:9px;color:var(--muted);margin-top:2px}.wifi-chip.connected{border-color:#27694f;color:var(--green);background:#0b2a26}.capture-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.capture-tag{font-size:10px;color:var(--cyan);border:1px solid #245064;background:#0b2636;border-radius:99px;padding:5px 9px}.flow-table table{min-width:920px}.flow-table td{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px}.ip-cell{color:#9ddcff}.proto{display:inline-block;padding:3px 7px;border-radius:6px;background:#163b50;color:#8fe8ef;font-size:10px;font-weight:800}.flow-info{color:var(--muted);font-family:Inter,Segoe UI,Arial,sans-serif!important}.network-empty{padding:22px;text-align:center;color:var(--muted)}@media(max-width:900px){.grid-top,.section-grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){header{height:auto;padding:14px;align-items:flex-start}.head-right{font-size:9px}.hero{align-items:flex-start;flex-direction:column}.gauges{gap:7px}.gauge{width:112px;height:112px}.metric-value{font-size:22px}.metrics{gap:8px}.panel{padding:13px}input{min-width:100%}}
 </style></head>
 <body>
-<header><div><div class="brand">TRAWIQ <b>SECURITY</b></div><div class="tagline">THINK BEYOND TRAFFIC · AI-POWERED NIDS</div></div><div class="head-right"><span><i class="live-dot" id="liveDot"></i><span id="headerState">CONNECTING</span></span><span> SOC CONSOLE · V1</span><button id="logoutButton" class="small" type="button">Sign out ↗</button></div></header>
+<header><div><div class="brand">TRAWIQ <b>SECURITY</b></div><div class="tagline">THINK BEYOND TRAFFIC · AI-POWERED NIDS</div></div><div class="head-right"><span class="wifi-chip" id="wifiChip"><span class="wifi-icon">⌁</span><span><b id="wifiState">SENSOR OFFLINE</b><small id="wifiInterface">Waiting for live telemetry</small></span></span><span><i class="live-dot" id="liveDot"></i><span id="headerState">CONNECTING</span></span><span> SOC CONSOLE · V2</span><button id="logoutButton" class="small" type="button">Sign out ↗</button></div></header>
 <main>
 <div class="hero"><div><div class="eyebrow">Security operations center</div><h1>Threat Intelligence Overview</h1><div class="sub">Real-time visibility into network flows, detections and security alerts.</div></div><div class="toolbar"><label>Backend API URL<input id="apiBase" value="" placeholder="Same-origin API" spellcheck="false"></label><label>Auto refresh<select id="autoRefresh"><option value="0">Off</option><option value="30">Every 30 seconds</option><option value="60">Every minute</option></select></label><button class="primary" id="refresh">Refresh telemetry ↻</button></div></div>
 <div id="status" class="status">Connecting to TRAWIQ backend…</div>
@@ -40,7 +40,7 @@ main{max-width:1500px;margin:auto;padding:28px clamp(14px,3vw,42px) 60px}.eyebro
 </section>
 <section class="panel"><div class="panel-head"><h2>NETWORK TOPOLOGY · ACTIVITY MAP</h2><span class="sub">Conceptual view · not device discovery</span></div><div class="network"><svg viewBox="0 0 800 240" role="img" aria-label="Conceptual network traffic topology"><path class="link" d="M400 120 L150 55 M400 120 L150 185 M400 120 L650 55 M400 120 L650 185 M400 120 L400 25 M400 120 L400 215"/><circle class="node" cx="150" cy="55" r="18"/><circle class="node" cx="150" cy="185" r="18"/><circle class="node" cx="650" cy="55" r="18"/><circle class="node" cx="650" cy="185" r="18"/><circle class="node" cx="400" cy="25" r="13"/><circle class="node" cx="400" cy="215" r="13"/><circle class="core" cx="400" cy="120" r="34"/><text x="400" y="124" text-anchor="middle">NIDS</text><text x="150" y="87" text-anchor="middle">Wi-Fi</text><text x="150" y="217" text-anchor="middle">Flows</text><text x="650" y="87" text-anchor="middle">Rules</text><text x="650" y="217" text-anchor="middle">ML V4</text><text x="400" y="9" text-anchor="middle">INGEST</text><text x="400" y="239" text-anchor="middle">SOC API</text></svg></div></section>
 <div class="section-grid"><section class="panel"><div class="panel-head"><h2>ALERTS BY SEVERITY</h2></div><div id="severityBars" class="empty">No data loaded</div></section><section class="panel"><div class="panel-head"><h2>ALERT WORKFLOW STATUS</h2></div><div id="statusBars" class="empty">No data loaded</div></section></div>
-<section class="panel"><div class="panel-head"><h2>LIVE NETWORK ACTIVITY</h2><span class="sub">Persisted by the live capture pipeline</span></div><div class="section-grid" style="margin:0"><div><h2 style="margin-bottom:10px">Recent flows</h2><div class="table-wrap"><table><thead><tr><th>Protocol</th><th>Source</th><th>Destination</th><th>Packets</th><th>Bytes</th></tr></thead><tbody id="flowsBody"><tr><td colspan="5" class="empty">No flow data loaded.</td></tr></tbody></table></div></div><div><h2 style="margin-bottom:10px">Recent ML / rule predictions</h2><div class="table-wrap"><table><thead><tr><th>Source</th><th>Prediction</th><th>Confidence</th><th>Decision</th></tr></thead><tbody id="detectionsBody"><tr><td colspan="4" class="empty">No detection data loaded.</td></tr></tbody></table></div></div></div></section>
+<section class="panel flow-table"><div class="panel-head"><div><h2>LIVE NETWORK TRAFFIC</h2><div class="sub">Wireshark-inspired flow inspection · actual ingested network flows</div></div><div class="capture-toolbar"><span class="capture-tag" id="captureInterfaceTag">INTERFACE: —</span><span class="capture-tag" id="flowFreshness">NO LIVE FLOWS</span></div></div><div class="table-wrap"><table><thead><tr><th>Time</th><th>Source IP : Port</th><th>Destination IP : Port</th><th>Protocol</th><th>Packets</th><th>Length / Bytes</th><th>Info</th></tr></thead><tbody id="flowsBody"><tr><td colspan="7" class="empty">No live network flows received. Start the sensor on the capture machine.</td></tr></tbody></table></div><div class="sub" style="margin-top:10px">Each row represents a completed bidirectional flow, not an individual packet. Packet-level capture rows require a dedicated packet ingestion stream.</div><div class="section-grid" style="margin:18px 0 0"><div><h2 style="margin-bottom:10px">Recent AI / rule detections</h2><div class="table-wrap"><table><thead><tr><th>Source IP</th><th>Destination IP</th><th>Prediction</th><th>Confidence</th><th>Decision</th></tr></thead><tbody id="detectionsBody"><tr><td colspan="5" class="empty">No detection data loaded.</td></tr></tbody></table></div></div><div><h2 style="margin-bottom:10px">Top observed source IPs</h2><div id="sourceIpList" class="empty">Waiting for network flows…</div></div></div></section>
 <section class="panel"><div class="panel-head"><h2>SECURITY ALERT QUEUE</h2><span class="sub" id="totalLabel"></span></div><div class="filters"><label>Status<select id="statusFilter"><option value="">All statuses</option><option>new</option><option>investigating</option><option>resolved</option><option value="false_positive">false positive</option></select></label><label>Severity<select id="severityFilter"><option value="">All severities</option><option>critical</option><option>high</option><option>medium</option><option>low</option><option>unknown</option></select></label><label>Rows<select id="limit"><option>10</option><option selected>25</option><option>50</option></select></label><button id="applyFilters" class="small">Apply filters</button></div><div class="table-wrap"><table><thead><tr><th>ID</th><th>Attack type</th><th>Severity</th><th>Status</th><th>Source</th><th>Destination</th><th>Occurrences</th><th>Created</th><th>Actions</th></tr></thead><tbody id="alertsBody"><tr><td colspan="9" class="empty">Connect to the API to load alerts.</td></tr></tbody></table></div></section>
 </main>
 <dialog id="detailDialog"><div class="panel-head"><h2 id="detailTitle">Alert details</h2><button id="closeDetail" class="small">Close</button></div><pre id="detailBody">Loading…</pre></dialog>
@@ -134,41 +134,60 @@ main{max-width:1500px;margin:auto;padding:28px clamp(14px,3vw,42px) 60px}.eyebro
   function renderActivity(activity) {
     $("flowCount").textContent = safe(activity.total_flows);
     $("detectionCount").textContent = safe(activity.total_detections);
-    const flowsBody = $("flowsBody");
-    flowsBody.replaceChildren();
     const flows = Array.isArray(activity.recent_flows) ? activity.recent_flows : [];
+    const flowsBody = $("flowsBody"); flowsBody.replaceChildren();
+    const latest = flows[0];
+    const interfaceName = latest && latest.metadata_json && latest.metadata_json.capture_interface;
+    $("captureInterfaceTag").textContent = "INTERFACE: " + safe(interfaceName || "UNKNOWN");
+    const latestTime = latest ? new Date(latest.last_seen) : null;
+    const fresh = latestTime && !Number.isNaN(latestTime.getTime()) && (Date.now()-latestTime.getTime()) < 120000;
+    $("wifiState").textContent = fresh ? "SENSOR CONNECTED" : (flows.length ? "SENSOR IDLE" : "SENSOR OFFLINE");
+    $("wifiInterface").textContent = interfaceName || "Waiting for live telemetry";
+    $("wifiChip").classList.toggle("connected", Boolean(fresh));
+    $("flowFreshness").textContent = fresh ? "LIVE · UPDATED " + latestTime.toLocaleTimeString() : (latest ? "LAST FLOW · " + dateText(latest.last_seen) : "NO LIVE FLOWS");
     if (!flows.length) {
-      const row = flowsBody.insertRow(); const cell = row.insertCell();
-      cell.colSpan = 5; cell.className = "empty"; cell.textContent = "No captured flows yet.";
+      const row=flowsBody.insertRow(); const cell=row.insertCell(); cell.colSpan=7; cell.className="empty"; cell.textContent="No live network flows received. Start the sensor on the capture machine.";
     } else {
       for (const flow of flows) {
-        const row = flowsBody.insertRow();
-        [
-          flow.protocol,
-          safe(flow.src_ip) + ":" + safe(flow.src_port),
-          safe(flow.dst_ip) + ":" + safe(flow.dst_port),
-          flow.packet_count,
-          flow.byte_count
-        ].forEach(value => { row.insertCell().textContent = safe(value); });
+        const row=flowsBody.insertRow();
+        const timeCell=row.insertCell(); timeCell.textContent=dateText(flow.last_seen);
+        const src=row.insertCell(); src.className="ip-cell"; src.textContent=safe(flow.src_ip)+":"+safe(flow.src_port);
+        const dst=row.insertCell(); dst.className="ip-cell"; dst.textContent=safe(flow.dst_ip)+":"+safe(flow.dst_port);
+        const proto=row.insertCell(); const badge=document.createElement("span"); badge.className="proto"; badge.textContent=safe(flow.protocol); proto.append(badge);
+        row.insertCell().textContent=safe(flow.packet_count);
+        row.insertCell().textContent=Number(flow.byte_count||0).toLocaleString()+" B";
+        const info=row.insertCell(); info.className="flow-info"; info.textContent=safe(flow.packet_count)+" packets · "+safe(flow.byte_count)+" bytes · "+(flow.metadata_json?.close_reason||"flow complete");
       }
     }
-    const detectionsBody = $("detectionsBody");
-    detectionsBody.replaceChildren();
-    const detections = Array.isArray(activity.recent_detections) ? activity.recent_detections : [];
+    const detectionsBody=$("detectionsBody"); detectionsBody.replaceChildren();
+    const detections=Array.isArray(activity.recent_detections)?activity.recent_detections:[];
     if (!detections.length) {
-      const row = detectionsBody.insertRow(); const cell = row.insertCell();
-      cell.colSpan = 4; cell.className = "empty"; cell.textContent = "No ML or rule predictions yet.";
+      const row=detectionsBody.insertRow(); const cell=row.insertCell(); cell.colSpan=5; cell.className="empty"; cell.textContent="No ML or rule predictions yet.";
     } else {
       for (const event of detections) {
-        const row = detectionsBody.insertRow();
-        row.insertCell().textContent = safe(event.source);
-        row.insertCell().textContent = safe(event.predicted_class || event.attack_type || event.classification_result);
-        const confidence = event.confidence_score;
-        row.insertCell().textContent = confidence === null || confidence === undefined
-          ? "—" : (Number(confidence) * 100).toFixed(1) + "%";
-        const decision = event.is_attack === true ? "Confirmed by source"
-          : event.is_attack === false ? "Benign" : "Unconfirmed";
-        row.insertCell().textContent = decision;
+        const row=detectionsBody.insertRow();
+        row.insertCell().textContent=safe(event.src_ip||event.source);
+        row.insertCell().textContent=safe(event.dst_ip);
+        row.insertCell().textContent=safe(event.predicted_class||event.attack_type||event.classification_result);
+        const confidence=event.confidence_score;
+        row.insertCell().textContent=confidence===null||confidence===undefined?"—":(Number(confidence)*100).toFixed(1)+"%";
+        row.insertCell().textContent=event.is_attack===true?"Confirmed by source":event.is_attack===false?"Benign":"Unconfirmed";
+      }
+    }
+    const counts=new Map();
+    for (const flow of flows) counts.set(flow.src_ip,(counts.get(flow.src_ip)||0)+1);
+    const list=$("sourceIpList"); list.replaceChildren();
+    const top=[...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6);
+    if (!top.length) { list.className="empty"; list.textContent="Waiting for network flows…"; }
+    else {
+      list.className="";
+      for (const [ip,count] of top) {
+        const item=document.createElement("div"); item.className="bar-row";
+        const label=document.createElement("span"); label.className="ip-cell"; label.textContent=ip;
+        const track=document.createElement("span"); track.className="bar";
+        const fill=document.createElement("i"); fill.style.width=(count/Math.max(...top.map(x=>x[1]))*100)+"%"; track.append(fill);
+        const value=document.createElement("strong"); value.textContent=count;
+        item.append(label,track,value); list.append(item);
       }
     }
   }
