@@ -29,7 +29,9 @@ $env:TRAWIQ_INGEST_API_KEY = $line.Substring("INGEST_API_KEY=".Length)
 python main.py live-ml --backend-url http://127.0.0.1:8000
 ```
 
-Keep the sensor process running. It sends an authenticated heartbeat every five seconds and reports the adapters Scapy discovers on that machine. The dashboard's interface selector is enabled only while the latest heartbeat is no older than 30 seconds. Choosing a capture-capable adapter sends the change request automatically; the agent applies it on its next heartbeat.
+Keep the sensor process running. It sends an authenticated heartbeat and packet telemetry every two seconds and reports the adapters Scapy discovers on that machine. The dashboard's interface selector is enabled only while the latest heartbeat is no older than 30 seconds. Choosing a capture-capable adapter sends the change request automatically; the agent applies it on its next heartbeat.
+
+The **Live Packets** monitor displays real packets captured by the selected adapter: session packet/byte totals, average packets per second, last packet time, direction, source/destination IPs and ports, protocol, and packet size. The table polls the backend every two seconds and supports IP/port search and protocol filters. The sensor sends only packet-header metadata; it does not send packet payloads. The table retains the most recent 100 packet headers per sensor.
 
 On Windows, live capture requires Npcap and suitable permissions. Run PowerShell as Administrator when the capture driver requires elevation. The sensor can only capture traffic visible to the selected adapter; selecting Wi-Fi does not make the laptop see every device's unicast traffic on the access point.
 
@@ -40,7 +42,7 @@ On Windows, live capture requires Npcap and suitable permissions. Run PowerShell
 - **INTERFACE SWITCH PENDING** — the server recorded the requested adapter and is waiting for the running agent to acknowledge it.
 - **FLOW FEED IDLE** — no completed bidirectional flows have been stored yet. This is separate from sensor heartbeat status.
 
-The dashboard displays completed flows, not individual packets. A flow appears after the flow manager closes it (for example, TCP termination or an idle timeout); therefore, a quiet network can have an online sensor and an idle flow feed at the same time.
+The Live Packets monitor displays individual observed packet headers. The separate Live Traffic table displays completed bidirectional flows; a flow appears after the flow manager closes it (for example, TCP termination or an idle timeout). Thus the packet monitor can be active while the completed-flow feed is still idle.
 
 ## Security and deployment
 
