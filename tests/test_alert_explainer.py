@@ -52,3 +52,21 @@ def test_explain_alerts_supports_alert_manager_export_shape():
 def test_explain_alert_rejects_non_mapping():
     with pytest.raises(TypeError):
         explain_alert("not an alert")
+
+
+def test_backend_alert_record_uses_attack_type_and_evidence_summary():
+    result = explain_alert({
+        "attack_type": "SYN_FLOOD",
+        "severity": "high",
+        "protocol": "TCP",
+        "src_ip": "192.0.2.5",
+        "dst_ip": "198.51.100.8",
+        "evidence_summary": {"syn_count": 45},
+        "recommended_action": "Review the target service.",
+    })
+
+    assert result["rule_id"] == "SYN_FLOOD"
+    assert result["source"] == "192.0.2.5"
+    assert result["destination"] == "198.51.100.8"
+    assert result["evidence"]["syn_count"] == 45
+    assert result["existing_recommended_action"] == "Review the target service."
