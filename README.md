@@ -261,7 +261,7 @@ The `backend/` folder contains:
 - SQLAlchemy models and Alembic migrations.
 - Backend tests and API contract documentation.
 
-See [Backend README](backend/README.md) for database configuration, migrations, API startup, and backend tests.
+See [Backend README](backend/README.md) for database configuration, migrations, API startup, and backend tests. See [Render Deployment](DEPLOY_RENDER.md) for hosted setup and sensor connection.
 
 ### Dashboard
 
