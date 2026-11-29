@@ -78,6 +78,7 @@ class BackendIngestClient:
                     "byte_count": byte_count,
                     "metadata": {
                         "capture_source": "live",
+                        "capture_interface": flow.get("capture_interface"),
                         "ip_version": flow.get("version"),
                         "close_reason": flow.get("close_reason"),
                         "forward_packets": int(flow.get("fwd_packets", 0)),
