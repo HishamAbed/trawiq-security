@@ -35,6 +35,7 @@ class FlowActivityOut(BaseModel):
     last_seen: datetime
     packet_count: int
     byte_count: int
+    metadata_json: dict[str, object] = {}
 
 
 class DetectionActivityOut(BaseModel):
