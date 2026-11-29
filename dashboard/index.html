@@ -715,7 +715,6 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
   }
   $("refresh").addEventListener("click",refresh);
   $("sensorSelect").addEventListener("change",renderSelectedSensor);
-  $("interfaceSelect").addEventListener("change",renderSelectedSensor);
   $("applyInterface").addEventListener("click",applySelectedInterface);
   $("logoutButton").addEventListener("click",async () => {
     try { await fetch("/auth/logout",{method:"POST",credentials:"same-origin"}); }
