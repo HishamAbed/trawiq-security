@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, Index, JSON, String
+from sqlalchemy import DateTime, JSON, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, utc_now
@@ -32,6 +32,3 @@ class Sensor(Base):
         DateTime(timezone=True), nullable=False, default=utc_now
     )
 
-    __table_args__ = (
-        Index("ix_sensors_last_seen", "last_seen"),
-    )
