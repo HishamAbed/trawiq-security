@@ -9,11 +9,15 @@ import argparse
 import ipaddress
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import json
+import sys
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 DASHBOARD_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = DASHBOARD_DIR.parent
+sys.path.insert(0, str(PROJECT_ROOT))
 PROXY_PREFIXES = ("/api/", "/health")
 
 
@@ -75,6 +79,31 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(response_body)
 
+    def _explain_alert(self) -> None:
+        """Run the local offline alert explainer for one alert payload."""
+        from ai_assistant.explain_alert import explain_alert
+
+        length = int(self.headers.get("Content-Length", "0"))
+        if length <= 0 or length > 64_000:
+            self.send_error(413 if length > 64_000 else 400, "Invalid request body size")
+            return
+        try:
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            explanation = explain_alert(payload)
+            response_body = json.dumps(
+                explanation, ensure_ascii=False, default=str
+            ).encode("utf-8")
+        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as error:
+            self.send_error(400, str(error))
+            return
+
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(response_body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(response_body)
+
     def do_GET(self):
         if self.path.startswith(PROXY_PREFIXES):
             self._proxy_api()
@@ -85,7 +114,10 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         self._proxy_api()
 
     def do_POST(self):
-        self._proxy_api()
+        if urlsplit(self.path).path == "/assistant/explain":
+            self._explain_alert()
+        else:
+            self._proxy_api()
 
     def do_PUT(self):
         self._proxy_api()
