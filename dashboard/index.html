@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1724" />
+    <meta name="description" content="TRAWIQ Security network threat monitoring dashboard" />
+    <title>TRAWIQ Security | SOC Dashboard</title>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#"><span class="brand-mark">T</span><span><strong>TRAWIQ</strong><small>SECURITY</small></span></a>
+        <div class="side-label">MONITORING</div>
+        <a class="nav-item active" href="#overview">Overview</a>
+        <a class="nav-item" href="#alerts">Security Alerts</a>
+        <div class="sidebar-footer"><span class="status-dot"></span><span>Local monitoring console</span></div>
+      </aside>
+      <main class="main-content" id="overview">
+        <header class="topbar">
+          <div><p class="eyebrow">NETWORK SECURITY OPERATIONS</p><h1>Security Overview</h1><p class="muted">Live view of alerts stored by the TRAWIQ backend.</p></div>
+          <div class="top-actions"><span id="connection" class="connection pending">Checking API…</span><button id="refresh" class="button secondary">Refresh</button></div>
+        </header>
+        <section class="metric-grid" aria-label="Alert statistics">
+          <article class="metric-card"><span>Total alerts</span><strong id="total-alerts">—</strong><small>All recorded alerts</small></article>
+          <article class="metric-card"><span>New alerts</span><strong id="new-alerts">—</strong><small>Awaiting triage</small></article>
+          <article class="metric-card"><span>Last 24 hours</span><strong id="recent-alerts">—</strong><small>Recently generated</small></article>
+          <article class="metric-card"><span>Critical / High</span><strong id="high-alerts">—</strong><small>Priority review</small></article>
+        </section>
+        <section class="panel-grid">
+          <article class="panel"><div class="panel-heading"><div><p class="eyebrow">DISTRIBUTION</p><h2>Alerts by severity</h2></div></div><div id="severity-chart" class="severity-list"><p class="muted">Waiting for API data…</p></div></article>
+          <article class="panel"><div class="panel-heading"><div><p class="eyebrow">WORKFLOW</p><h2>Alert status</h2></div></div><div id="status-chart" class="status-list"><p class="muted">Waiting for API data…</p></div></article>
+        </section>
+        <section id="alerts" class="panel alerts-panel">
+          <div class="panel-heading alerts-heading"><div><p class="eyebrow">INVESTIGATION QUEUE</p><h2>Recent security alerts</h2><p class="muted">Review the evidence before taking response actions.</p></div>
+            <div class="filters"><select id="severity-filter" aria-label="Filter by severity"><option value="">All severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="info">Info</option><option value="unknown">Unknown</option></select><select id="status-filter" aria-label="Filter by status"><option value="">All statuses</option><option value="new">New</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="false_positive">False positive</option></select></div>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>Alert</th><th>Severity</th><th>Source → Destination</th><th>Protocol</th><th>Occurrences</th><th>Status</th><th>Action</th></tr></thead><tbody id="alerts-body"><tr><td colspan="7" class="empty">Loading alerts…</td></tr></tbody></table></div>
+          <p id="feedback" class="feedback" role="status"></p>
+        </section>
+        <footer>TRAWIQ Security · Think Beyond Traffic. <span>Automated detections are investigation leads, not incident verdicts.</span></footer>
+      </main>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

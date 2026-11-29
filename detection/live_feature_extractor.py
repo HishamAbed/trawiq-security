@@ -17,7 +17,7 @@ import statistics
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-SCHEMA_PATH = PROJECT_ROOT / "ml_models" / "feature_schema_v2.json"
+SCHEMA_PATH = PROJECT_ROOT / "ml_models" / "feature_schema_v4.json"
 
 
 class LiveFeatureExtractor:

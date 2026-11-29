@@ -6,3 +6,7 @@ __pycache__/
 output/
 data/raw/
 data/processed/
+node_modules/
+dashboard/node_modules/
+dashboard/dist/
+dashboard/.env.local
