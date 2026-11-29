@@ -337,7 +337,7 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     const date = parseServerDate(value);
     return date ? date.toLocaleString() : String(value);
   };
-  const makeCell =  const makeCell = (row, value, className = "") => {
+  const makeCell = (row, value, className = "") => {
     const cell = row.insertCell();
     cell.textContent = safe(value);
     if (className) cell.className = className;
