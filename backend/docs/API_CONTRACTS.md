@@ -127,7 +127,42 @@ Accepts `events: MLDetectionIn[]` (max `MAX_DETECTION_BATCH_SIZE`, default `500`
 
 ---
 
-## 6. Unresolved Integration Questions
+## 6. Sensor Heartbeat & Live Packet Telemetry
+
+The authenticated operator endpoint `GET /api/v1/sensors` returns current sensor state and a rolling packet-header feed. The sensor agent posts to `POST /api/v1/sensors/heartbeat` with the `X-TRAWIQ-INGEST-KEY` header every two seconds.
+
+The heartbeat includes:
+- `capture_state`: `starting`, `capturing`, or `stopped`.
+- `packet_count` / `byte_count`: totals for the current sensor process session.
+- `packets_per_second` / `bytes_per_second`: average rates since the previous successful heartbeat.
+- `last_packet_at`: timestamp of the last packet observed.
+- `recent_packets`: up to 100 recent packet-header summaries.
+
+Each packet summary contains timestamp, adapter, direction, source/destination IP and MAC addresses, ports when present, protocol, and packet length. Packet payload bytes are deliberately excluded. The backend retains at most the latest 100 packet headers per sensor. The SOC dashboard polls the sensor endpoint every two seconds and renders the feed separately from completed bidirectional flows.
+
+Example packet entry:
+
+```json
+{
+  "timestamp": "2026-11-29T18:00:00Z",
+  "interface_name": "Wi-Fi",
+  "direction": "OUTBOUND",
+  "src_ip": "192.168.1.20",
+  "dst_ip": "1.1.1.1",
+  "src_port": 51515,
+  "dst_port": 443,
+  "src_mac": "00:11:22:33:44:55",
+  "dst_mac": "aa:bb:cc:dd:ee:ff",
+  "protocol": "TCP",
+  "length": 74
+}
+```
+
+The feed reflects only packets visible to the selected capture adapter. Selecting a Wi-Fi adapter does not guarantee visibility into other wireless clients' unicast traffic.
+
+---
+
+## 7. Unresolved Integration Questions
 
 1. Will `preprocessing/feature_extraction.py` (or a pipeline orchestrator) generate a deterministic `external_flow_id`?
 2. Which severity scale and mapping will `detection/rules.py` and `ml_models/predict.py` emit?
