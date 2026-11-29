@@ -90,7 +90,7 @@ def main(argv=None):
     )
     parser.add_argument(
         "--interface",
-        help="Interface name (for example: Wi-Fi). Prompts when omitted.",
+        help="Optional interface override. Automatically detects the default active adapter when omitted.",
     )
     parser.add_argument(
         "--backend-url",
@@ -136,8 +136,11 @@ def main(argv=None):
                     f"Interface not found: {args.interface}"
                 )
         else:
-            choice = int(input("\nSelect interface number: "))
-            selected = interface_manager.select_interface(choice)
+            selected = interface_manager.get_default_interface()
+            print("\n[AUTO INTERFACE DETECTION]")
+            print("Selected active adapter:", selected.name)
+            print("Adapter description:", getattr(selected, "description", "Unknown"))
+            print("Adapter IPv4:", getattr(selected, "ip", None) or "Not available")
     except (ValueError, TypeError) as error:
         print("Invalid interface selection:", error)
         return 2
@@ -181,6 +184,49 @@ def main(argv=None):
                 f"Completed flows: {stats['completed_flows']}"
             )
 
+    def sync_sensor_configuration():
+        nonlocal selected
+        if backend_client is None:
+            return
+
+        try:
+            response = backend_client.send_sensor_heartbeat(
+                interface_manager.get_interfaces(),
+                selected.name,
+            )
+            requested_name = response.get("requested_interface") or selected.name
+            if requested_name == selected.name:
+                return
+
+            requested = next(
+                (
+                    interface for interface in interface_manager.interfaces
+                    if interface.name == requested_name
+                ),
+                None,
+            )
+            if requested is None:
+                print(
+                    "\n[SENSOR CONTROL] Server requested an adapter that is no "
+                    f"longer present: {requested_name}"
+                )
+                return
+
+            previous_name = selected.name
+            # Finish flows on the old interface before changing the active adapter.
+            flow_manager.flush_all(reason="interface_changed")
+            selected = requested
+            print("\n" + "=" * 70)
+            print("[SENSOR CONTROL] NETWORK INTERFACE UPDATED")
+            print("Previous interface:", previous_name)
+            print("New interface:", selected.name)
+            print("IPv4:", getattr(selected, "ip", None) or "Not available")
+            print("=" * 70)
+        except Exception as error:
+            # Continue local packet capture if the management heartbeat is
+            # temporarily unavailable; retry on the next polling cycle.
+            print("\n[SENSOR HEARTBEAT WARNING]", error)
+
     print("\n" + "=" * 70)
     print("TRAWIQ SECURITY - LIVE AI DETECTION")
     print("=" * 70)
@@ -190,11 +236,23 @@ def main(argv=None):
     print("Feature extraction: ENABLED")
     print("V4 AI prediction: ENABLED")
     print("Backend ingestion:", "ENABLED" if backend_client else "DISABLED")
+    if backend_client:
+        print("Remote interface selector: ENABLED")
+        print("Sensor ID:", backend_client.sensor_id)
+        sync_sensor_configuration()
+        print("Heartbeat / interface polling: every 5 seconds")
     print("Press CTRL+C to stop.")
     print("=" * 70)
 
     try:
-        sniff(iface=selected, prn=process_live_packet, store=False)
+        while True:
+            sync_sensor_configuration()
+            sniff(
+                iface=selected,
+                prn=process_live_packet,
+                store=False,
+                timeout=5,
+            )
     except KeyboardInterrupt:
         print("\nCapture stopped by user.")
     except Exception as error:

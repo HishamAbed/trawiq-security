@@ -1,0 +1,140 @@
+"""Sensor heartbeat and operator-controlled network-interface selection."""
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_database_session
+from app.db.base import utc_now
+from app.db.models.sensor import Sensor
+from app.schemas.sensor import (
+    SensorHeartbeatRequest,
+    SensorHeartbeatResponse,
+    SensorInterfaceSelectionRequest,
+    SensorListResponse,
+    SensorOut,
+)
+
+router = APIRouter(prefix="/api/v1/sensors", tags=["Sensors"])
+
+
+def _available_interfaces(sensor: Sensor) -> dict[str, dict]:
+    """Index interfaces that the agent reported as capture-capable."""
+    return {
+        item["name"]: item
+        for item in (sensor.interfaces or [])
+        if item.get("name") and item.get("can_capture", True)
+    }
+
+
+@router.post(
+    "/heartbeat",
+    response_model=SensorHeartbeatResponse,
+    status_code=status.HTTP_200_OK,
+)
+def sensor_heartbeat(
+    payload: SensorHeartbeatRequest,
+    db: Session = Depends(get_database_session),
+) -> SensorHeartbeatResponse:
+    """Register or refresh one sensor and return its requested capture adapter."""
+    interfaces = [item.model_dump() for item in payload.interfaces]
+    available_names = {
+        item["name"] for item in interfaces if item.get("can_capture", True)
+    }
+    if payload.active_interface not in available_names:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="The active interface must be present and capture-capable.",
+        )
+
+    now = utc_now()
+    sensor = db.get(Sensor, payload.sensor_id)
+    if sensor is None:
+        sensor = Sensor(
+            sensor_id=payload.sensor_id,
+            hostname=payload.hostname,
+            interfaces=interfaces,
+            active_interface=payload.active_interface,
+            requested_interface=payload.active_interface,
+            agent_version=payload.agent_version,
+            last_seen=now,
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(sensor)
+    else:
+        sensor.hostname = payload.hostname
+        sensor.interfaces = interfaces
+        sensor.active_interface = payload.active_interface
+        sensor.agent_version = payload.agent_version
+        sensor.last_seen = now
+        sensor.updated_at = now
+        if sensor.requested_interface not in available_names:
+            sensor.requested_interface = payload.active_interface
+
+    try:
+        db.commit()
+        db.refresh(sensor)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Could not persist sensor heartbeat.",
+        ) from exc
+
+    return SensorHeartbeatResponse(
+        sensor_id=sensor.sensor_id,
+        active_interface=sensor.active_interface,
+        requested_interface=sensor.requested_interface,
+    )
+
+
+@router.get("", response_model=SensorListResponse)
+def list_sensors(
+    db: Session = Depends(get_database_session),
+) -> SensorListResponse:
+    """List sensors for an authenticated SOC operator."""
+    rows = db.scalars(select(Sensor).order_by(Sensor.last_seen.desc())).all()
+    return SensorListResponse(
+        items=[SensorOut.model_validate(sensor) for sensor in rows]
+    )
+
+
+@router.patch(
+    "/{sensor_id}/interface",
+    response_model=SensorOut,
+)
+def request_sensor_interface(
+    sensor_id: str,
+    payload: SensorInterfaceSelectionRequest,
+    db: Session = Depends(get_database_session),
+) -> SensorOut:
+    """Request a different interface; the agent applies it on its next heartbeat."""
+    sensor = db.get(Sensor, sensor_id)
+    if sensor is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Sensor was not found. Start the sensor agent first.",
+        )
+
+    selected = _available_interfaces(sensor).get(payload.interface_name)
+    if selected is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="The selected interface is not available for packet capture on this sensor.",
+        )
+
+    sensor.requested_interface = payload.interface_name
+    sensor.updated_at = utc_now()
+    try:
+        db.commit()
+        db.refresh(sensor)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Could not save the interface selection.",
+        ) from exc
+
+    return SensorOut.model_validate(sensor)

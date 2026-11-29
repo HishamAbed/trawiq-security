@@ -1,0 +1,116 @@
+"""Tests for sensor heartbeats and remote adapter selection."""
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.db.models.sensor import Sensor
+
+
+def _heartbeat_payload() -> dict:
+    return {
+        "sensor_id": "sensor-test-001",
+        "hostname": "SOC-LAB-PC",
+        "active_interface": "Wi-Fi",
+        "agent_version": "0.1.0",
+        "interfaces": [
+            {
+                "name": "Wi-Fi",
+                "description": "Wireless LAN adapter",
+                "ip": "192.168.1.20",
+                "mac": "00:11:22:33:44:55",
+                "category": "wifi",
+                "default_route": True,
+                "can_capture": True,
+            },
+            {
+                "name": "Ethernet",
+                "description": "Ethernet adapter",
+                "ip": "10.0.0.20",
+                "mac": "00:11:22:33:44:66",
+                "category": "ethernet",
+                "default_route": False,
+                "can_capture": True,
+            },
+            {
+                "name": "Npcap Loopback Adapter",
+                "description": "Loopback traffic capture",
+                "ip": "127.0.0.1",
+                "category": "loopback",
+                "can_capture": False,
+            },
+        ],
+    }
+
+
+def test_sensor_heartbeat_registers_interfaces_and_returns_default(
+    client: TestClient, db_session: Session
+) -> None:
+    response = client.post("/api/v1/sensors/heartbeat", json=_heartbeat_payload())
+
+    assert response.status_code == 200
+    assert response.json()["requested_interface"] == "Wi-Fi"
+
+    listing = client.get("/api/v1/sensors")
+    assert listing.status_code == 200
+    data = listing.json()["items"]
+    assert len(data) == 1
+    assert data[0]["hostname"] == "SOC-LAB-PC"
+    assert {item["name"] for item in data[0]["interfaces"]} == {
+        "Wi-Fi",
+        "Ethernet",
+        "Npcap Loopback Adapter",
+    }
+    stored = db_session.get(Sensor, "sensor-test-001")
+    assert stored is not None
+    assert stored.active_interface == "Wi-Fi"
+
+
+def test_operator_can_request_another_available_interface(
+    client: TestClient,
+) -> None:
+    heartbeat = client.post(
+        "/api/v1/sensors/heartbeat", json=_heartbeat_payload()
+    )
+    assert heartbeat.status_code == 200
+
+    response = client.patch(
+        "/api/v1/sensors/sensor-test-001/interface",
+        json={"interface_name": "Ethernet"},
+    )
+    assert response.status_code == 200
+    assert response.json()["requested_interface"] == "Ethernet"
+    assert response.json()["active_interface"] == "Wi-Fi"
+
+
+def test_sensor_cannot_be_switched_to_unknown_or_loopback_interface(
+    client: TestClient,
+) -> None:
+    client.post("/api/v1/sensors/heartbeat", json=_heartbeat_payload())
+
+    unknown = client.patch(
+        "/api/v1/sensors/sensor-test-001/interface",
+        json={"interface_name": "No Such Adapter"},
+    )
+    assert unknown.status_code == 422
+
+    loopback = client.patch(
+        "/api/v1/sensors/sensor-test-001/interface",
+        json={"interface_name": "Npcap Loopback Adapter"},
+    )
+    assert loopback.status_code == 422
+
+
+def test_sensor_heartbeat_requires_sensor_api_key(
+    anonymous_client: TestClient,
+) -> None:
+    response = anonymous_client.post(
+        "/api/v1/sensors/heartbeat", json=_heartbeat_payload()
+    )
+    assert response.status_code == 401
+
+
+def test_sensor_registry_requires_an_operator_session(
+    anonymous_client: TestClient,
+) -> None:
+    response = anonymous_client.get("/api/v1/sensors")
+    assert response.status_code == 401

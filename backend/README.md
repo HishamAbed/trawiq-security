@@ -161,6 +161,9 @@ pytest
 | `PATCH` | `/api/v1/alerts/{alert_id}` | Update alert status (`new`, `investigating`, `resolved`, `false_positive`) |
 | `GET` | `/api/v1/dashboard/stats` | Database-derived alert statistics |
 | `GET` | `/api/v1/dashboard/activity` | Recent persisted network flows and rule/ML predictions |
+| `POST` | `/api/v1/sensors/heartbeat` | Sensor heartbeat and available network adapters (sensor API key required) |
+| `GET` | `/api/v1/sensors` | List registered sensors and their available adapters |
+| `PATCH` | `/api/v1/sensors/{sensor_id}/interface` | Request a sensor to switch its capture adapter |
 
 See [API_CONTRACTS.md](docs/API_CONTRACTS.md) for full provisional request/response schemas and integration assumptions.
 
@@ -175,4 +178,4 @@ python main.py live-ml --interface "Wi-Fi" --backend-url http://127.0.0.1:8000
 
 Set `$env:TRAWIQ_INGEST_API_KEY` to the same secret as `INGEST_API_KEY` in the backend environment before starting live capture. Each completed flow and its V4 prediction are sent with the dedicated `X-TRAWIQ-INGEST-KEY` header. Non-BENIGN ML predictions are stored as **unconfirmed** detection events by default; they do not create attack alerts unless a trusted source supplies an explicit attack decision. The dashboard's Live Network Activity section displays persisted flows and predictions separately from alerts.
 
-The live capture process still requires Npcap and suitable Windows permissions. It only sees traffic visible to the selected adapter.
+The live capture process still requires Npcap and suitable Windows permissions. It only sees traffic visible to the selected adapter. When connected to the backend, the agent reports its available adapters every five seconds. An authenticated dashboard operator can choose Wi-Fi, Ethernet, or another capture-capable adapter; the sensor applies the change on its next heartbeat. The selected machine retains a stable sensor ID in the current user profile (or uses `TRAWIQ_SENSOR_ID` when configured).
