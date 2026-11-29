@@ -49,6 +49,12 @@ class Settings(BaseSettings):
     debug: bool = False
     log_level: str = "INFO"
 
+    admin_username: str | None = None
+    admin_password: str | None = None
+    session_secret: str | None = None
+    ingest_api_key: str | None = None
+    session_duration_seconds: int = Field(default=28800, ge=300, le=604800)
+
     database_url: str | None = Field(
         default=None,
         description=(
@@ -99,6 +105,12 @@ class Settings(BaseSettings):
         ``sqlite``, ``mysql``, or malformed URLs are rejected.
         """
         if self.app_env == "production":
+            if not self.admin_username or not self.admin_password or len(self.admin_password) < 16:
+                raise ValueError("ADMIN_USERNAME and an ADMIN_PASSWORD of at least 16 characters are required in production.")
+            if not self.session_secret or len(self.session_secret) < 32:
+                raise ValueError("SESSION_SECRET must contain at least 32 characters in production.")
+            if not self.ingest_api_key or len(self.ingest_api_key) < 32:
+                raise ValueError("INGEST_API_KEY must contain at least 32 characters in production.")
             if not self.database_url:
                 raise ValueError(
                     "DATABASE_URL must be set when APP_ENV=production."
