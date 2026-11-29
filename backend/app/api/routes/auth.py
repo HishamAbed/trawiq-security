@@ -48,8 +48,12 @@ def login(payload: LoginRequest, request: Request, response: Response) -> LoginR
                 detail="Too many failed sign-in attempts. Try again in 15 minutes.",
             )
 
-    username_ok = secrets.compare_digest(payload.username, settings.admin_username)
-    password_ok = secrets.compare_digest(payload.password, settings.admin_password)
+    username_ok = secrets.compare_digest(
+        payload.username.encode("utf-8"), settings.admin_username.encode("utf-8")
+    )
+    password_ok = secrets.compare_digest(
+        payload.password.encode("utf-8"), settings.admin_password.encode("utf-8")
+    )
     if not (username_ok and password_ok):
         with _LOGIN_LOCK:
             _LOGIN_ATTEMPTS[client_ip].append(now)
