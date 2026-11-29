@@ -273,13 +273,9 @@ The `dashboard/` folder contains a dependency-free HTML/CSS/JavaScript SOC dashb
 - Alert workflow status updates.
 - Manual and optional timed refresh.
 
-For a single-machine demo, the supplied backend `.env.example` uses SQLite. Copy it to `backend/.env`, run migrations, start the backend, then start the local dashboard proxy from the repository root:
+For a single-machine demo, copy `backend/.env.example` to `backend/.env`, set unique `ADMIN_PASSWORD`, `SESSION_SECRET`, and `INGEST_API_KEY` values, run migrations, and start the backend:
 
-```powershell
-python dashboard/server.py
-```
-
-Open `http://127.0.0.1:5500`. The dashboard development server binds to loopback and proxies API requests to the local backend. Do not expose it to an untrusted network. The backend currently does not provide a dashboard authentication layer.
+Open `http://127.0.0.1:8000/`. Visitors see the TRAWIQ login screen; the SOC dashboard, alert APIs, and documentation require a signed operator session. The legacy `dashboard/server.py` is for local-only development and must not be exposed to a network.
 
 ---
 
@@ -306,6 +302,7 @@ python main.py live-ml --interface "Wi-Fi"
 Send completed live flows and V4 predictions to the local backend/dashboard:
 
 ```powershell
+$env:TRAWIQ_INGEST_API_KEY = "the-same-value-as-backend-INGEST_API_KEY"
 python main.py live-ml --interface "Wi-Fi" --backend-url http://127.0.0.1:8000
 ```
 
@@ -392,13 +389,7 @@ alembic upgrade head
 uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-Terminal 2 — dashboard (from repository root):
-
-```powershell
-python dashboard/server.py
-```
-
-Open `http://127.0.0.1:5500`. Terminal 3 — start live Wi-Fi capture and backend ingestion:
+Open `http://127.0.0.1:8000/` in your browser and sign in. Terminal 2 — set the sensor key and start live Wi-Fi capture and backend ingestion:
 
 ```powershell
 python main.py live-ml --interface "Wi-Fi" --backend-url http://127.0.0.1:8000
