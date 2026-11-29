@@ -150,9 +150,12 @@ pytest
 |---|---|---|
 | `GET` | `/health` | Application liveness check |
 | `GET` | `/health/ready` | Database connectivity readiness check |
-| `POST` | `/api/v1/flows` | Batch ingest normalized network flows |
-| `POST` | `/api/v1/detections/rules` | Ingest Rules Detection events |
-| `POST` | `/api/v1/detections/ml` | Ingest ML Detection results |
+| `POST` | `/auth/login` | Operator sign-in; sets an HttpOnly session cookie |
+| `GET` | `/auth/me` | Current authenticated operator (session required) |
+| `POST` | `/auth/logout` | Clear the current browser session |
+| `POST` | `/api/v1/flows` | Batch ingest normalized network flows (sensor API key required) |
+| `POST` | `/api/v1/detections/rules` | Ingest Rules Detection events (sensor API key required) |
+| `POST` | `/api/v1/detections/ml` | Ingest ML Detection results (sensor API key required) |
 | `GET` | `/api/v1/alerts` | List/filter/paginate/sort alerts |
 | `GET` | `/api/v1/alerts/{alert_id}` | Get alert details and correlated evidence |
 | `PATCH` | `/api/v1/alerts/{alert_id}` | Update alert status (`new`, `investigating`, `resolved`, `false_positive`) |
