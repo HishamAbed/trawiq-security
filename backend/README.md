@@ -33,7 +33,8 @@ backend/
 │   │       ├── flows.py
 │   │       ├── detections.py
 │   │       ├── alerts.py
-│   │       └── dashboard.py
+│   │       ├── dashboard.py
+│   │       └── sensors.py
 │   ├── core/
 │   │   ├── config.py
 │   │   └── logging.py
@@ -43,6 +44,7 @@ backend/
 │   │   └── models/
 │   │       ├── flow.py
 │   │       ├── detection_event.py
+│   │       ├── sensor.py
 │   │       └── alert.py
 │   ├── schemas/
 │   │   ├── common.py
@@ -163,7 +165,7 @@ pytest
 | `GET` | `/api/v1/dashboard/activity` | Recent persisted network flows and rule/ML predictions |
 | `POST` | `/api/v1/sensors/heartbeat` | Sensor heartbeat and available network adapters (sensor API key required) |
 | `GET` | `/api/v1/sensors` | List registered sensors and their available adapters |
-| `PATCH` | `/api/v1/sensors/{sensor_id}/interface` | Request a sensor to switch its capture adapter |
+| `PATCH` | `/api/v1/sensors/{sensor_id}/interface` | Request a capture adapter change; only recently online sensors can be controlled |
 
 See [API_CONTRACTS.md](docs/API_CONTRACTS.md) for full provisional request/response schemas and integration assumptions.
 
@@ -178,4 +180,6 @@ python main.py live-ml --interface "Wi-Fi" --backend-url http://127.0.0.1:8000
 
 Set `$env:TRAWIQ_INGEST_API_KEY` to the same secret as `INGEST_API_KEY` in the backend environment before starting live capture. Each completed flow and its V4 prediction are sent with the dedicated `X-TRAWIQ-INGEST-KEY` header. Non-BENIGN ML predictions are stored as **unconfirmed** detection events by default; they do not create attack alerts unless a trusted source supplies an explicit attack decision. The dashboard's Live Network Activity section displays persisted flows and predictions separately from alerts.
 
-The live capture process still requires Npcap and suitable Windows permissions. It only sees traffic visible to the selected adapter. When connected to the backend, the agent reports its available adapters every five seconds. An authenticated dashboard operator can choose Wi-Fi, Ethernet, or another capture-capable adapter; the sensor applies the change on its next heartbeat. The selected machine retains a stable sensor ID in the current user profile (or uses `TRAWIQ_SENSOR_ID` when configured).
+The live capture process still requires Npcap and suitable Windows permissions. It only sees traffic visible to the selected adapter. When connected to the backend, the agent reports its available adapters every five seconds. An authenticated dashboard operator can choose Wi-Fi, Ethernet, or another capture-capable adapter; the selection change is submitted automatically and the sensor applies it on its next heartbeat. The backend rejects adapter-control requests for sensors whose latest heartbeat is older than 30 seconds. The selected machine retains a stable sensor ID in the current user profile (or uses `TRAWIQ_SENSOR_ID` when configured).
+
+The current implementation is a single-operator development prototype: sensors share one ingestion key, the sensor registry and telemetry are not tenant-isolated, and flow/detection records are not yet scoped to a customer. It must not be deployed as a multi-customer service without tenant-aware identity, per-sensor credentials, and tenant-scoped data access.
