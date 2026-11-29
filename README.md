@@ -304,6 +304,8 @@ Send completed live flows and V4 predictions to the local backend/dashboard:
 ```powershell
 $env:TRAWIQ_INGEST_API_KEY = "the-same-value-as-backend-INGEST_API_KEY"
 $env:TRAWIQ_INGEST_API_KEY = "<same value as backend/.env INGEST_API_KEY>"
+cd ..
+$env:TRAWIQ_INGEST_API_KEY = "<same value as backend/.env INGEST_API_KEY>"
 python main.py live-ml --interface "Wi-Fi" --backend-url http://127.0.0.1:8000
 ```
 
