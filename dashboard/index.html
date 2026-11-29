@@ -47,11 +47,34 @@
     <div class="card"><div class="name">New alerts</div><div class="value" id="new">—</div></div>
     <div class="card"><div class="name">Last 24 hours</div><div class="value" id="last24">—</div></div>
     <div class="card"><div class="name">Recent alert records</div><div class="value" id="recentCount">—</div></div>
+    <div class="card"><div class="name">Captured network flows</div><div class="value" id="flowCount">—</div></div>
+    <div class="card"><div class="name">ML / rule detections</div><div class="value" id="detectionCount">—</div></div>
   </section>
 
   <section class="charts">
     <div class="panel"><div class="panel-head"><h2>Alerts by severity</h2></div><div id="severityBars" class="empty">No data loaded</div></div>
     <div class="panel"><div class="panel-head"><h2>Alerts by status</h2></div><div id="statusBars" class="empty">No data loaded</div></div>
+  </section>
+
+
+  <section class="panel">
+    <div class="panel-head"><h2>Live network activity</h2><span class="sub">Persisted by the live capture pipeline</span></div>
+    <div class="charts">
+      <div>
+        <h2>Recent flows</h2>
+        <div class="table-wrap">
+          <table><thead><tr><th>Protocol</th><th>Source</th><th>Destination</th><th>Packets</th><th>Bytes</th></tr></thead>
+          <tbody id="flowsBody"><tr><td colspan="5" class="empty">No flow data loaded.</td></tr></tbody></table>
+        </div>
+      </div>
+      <div>
+        <h2>Recent ML / rule predictions</h2>
+        <div class="table-wrap">
+          <table><thead><tr><th>Source</th><th>Prediction</th><th>Confidence</th><th>Decision</th></tr></thead>
+          <tbody id="detectionsBody"><tr><td colspan="4" class="empty">No detection data loaded.</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section class="panel">
@@ -158,15 +181,59 @@
       actions.append(detail, explain, status);
     }
   }
+
+  function renderActivity(activity) {
+    $("flowCount").textContent = safe(activity.total_flows);
+    $("detectionCount").textContent = safe(activity.total_detections);
+    const flowsBody = $("flowsBody");
+    flowsBody.replaceChildren();
+    const flows = Array.isArray(activity.recent_flows) ? activity.recent_flows : [];
+    if (!flows.length) {
+      const row = flowsBody.insertRow(); const cell = row.insertCell();
+      cell.colSpan = 5; cell.className = "empty"; cell.textContent = "No captured flows yet.";
+    } else {
+      for (const flow of flows) {
+        const row = flowsBody.insertRow();
+        [
+          flow.protocol,
+          safe(flow.src_ip) + ":" + safe(flow.src_port),
+          safe(flow.dst_ip) + ":" + safe(flow.dst_port),
+          flow.packet_count,
+          flow.byte_count
+        ].forEach(value => { row.insertCell().textContent = safe(value); });
+      }
+    }
+    const detectionsBody = $("detectionsBody");
+    detectionsBody.replaceChildren();
+    const detections = Array.isArray(activity.recent_detections) ? activity.recent_detections : [];
+    if (!detections.length) {
+      const row = detectionsBody.insertRow(); const cell = row.insertCell();
+      cell.colSpan = 4; cell.className = "empty"; cell.textContent = "No ML or rule predictions yet.";
+    } else {
+      for (const event of detections) {
+        const row = detectionsBody.insertRow();
+        row.insertCell().textContent = safe(event.source);
+        row.insertCell().textContent = safe(event.predicted_class || event.attack_type || event.classification_result);
+        const confidence = event.confidence_score;
+        row.insertCell().textContent = confidence === null || confidence === undefined
+          ? "—" : (Number(confidence) * 100).toFixed(1) + "%";
+        const decision = event.is_attack === true ? "Confirmed by source"
+          : event.is_attack === false ? "Benign" : "Unconfirmed";
+        row.insertCell().textContent = decision;
+      }
+    }
+  }
+
   async function refresh() {
     $("refresh").disabled = true;
     setStatus("Connecting to backend…");
     try {
-      const [stats, alerts] = await Promise.all([
+      const [stats, alerts, activity] = await Promise.all([
         api("/api/v1/dashboard/stats?recent_limit=10"),
-        loadAlerts()
+        loadAlerts(),
+        api("/api/v1/dashboard/activity?limit=20")
       ]);
-      renderStats(stats); renderAlerts(alerts);
+      renderStats(stats); renderAlerts(alerts); renderActivity(activity);
       setStatus("Connected · data refreshed at " + new Date().toLocaleTimeString(), "ok");
     } catch (error) {
       setStatus(error.message + " · Check that the backend is running and browser access is allowed.", "error");

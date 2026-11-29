@@ -6,3 +6,8 @@ __pycache__/
 output/
 data/raw/
 data/processed/
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3

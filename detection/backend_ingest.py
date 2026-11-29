@@ -1,0 +1,169 @@
+"""Optional bridge from live flow predictions to the TRAWIQ backend.
+
+The bridge records telemetry and ML predictions. It deliberately does not
+promote an unverified non-BENIGN prediction to a confirmed attack alert.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+from uuid import uuid4
+
+
+def _utc_iso(timestamp: float) -> str:
+    return (
+        datetime.fromtimestamp(float(timestamp), tz=timezone.utc)
+        .isoformat()
+        .replace("+00:00", "Z")
+    )
+
+
+class BackendIngestClient:
+    """Send completed live flows and their V4 predictions to FastAPI."""
+
+    def __init__(self, base_url: str, timeout: float = 3.0) -> None:
+        cleaned = base_url.strip().rstrip("/")
+        if not cleaned.startswith(("http://", "https://")):
+            raise ValueError("Backend URL must start with http:// or https://")
+        self.base_url = cleaned
+        self.timeout = timeout
+
+    @staticmethod
+    def build_payloads(flow: dict, prediction: dict) -> tuple[dict, dict]:
+        """Build API payloads without performing network I/O."""
+        external_flow_id = flow.get("external_flow_id") or (
+            "trawiq-live-" + uuid4().hex
+        )
+        flow["external_flow_id"] = external_flow_id
+
+        first_seen = _utc_iso(flow["start_time"])
+        last_seen = _utc_iso(flow["last_seen"])
+        packet_lengths = (
+            list(flow.get("fwd_ip_packet_lengths", []))
+            + list(flow.get("bwd_ip_packet_lengths", []))
+        )
+        byte_count = (
+            sum(int(value) for value in packet_lengths)
+            if packet_lengths
+            else int(flow.get("fwd_bytes", 0))
+            + int(flow.get("bwd_bytes", 0))
+        )
+        packet_count = int(flow.get("fwd_packets", 0)) + int(
+            flow.get("bwd_packets", 0)
+        )
+
+        flow_payload = {
+            "flows": [
+                {
+                    "external_flow_id": external_flow_id,
+                    "src_ip": flow["src_ip"],
+                    "dst_ip": flow["dst_ip"],
+                    "src_port": int(flow["src_port"]),
+                    "dst_port": int(flow["dst_port"]),
+                    "protocol": flow["protocol"],
+                    "first_seen": first_seen,
+                    "last_seen": last_seen,
+                    "packet_count": packet_count,
+                    "byte_count": byte_count,
+                    "metadata": {
+                        "capture_source": "live",
+                        "ip_version": flow.get("version"),
+                        "close_reason": flow.get("close_reason"),
+                        "forward_packets": int(flow.get("fwd_packets", 0)),
+                        "backward_packets": int(flow.get("bwd_packets", 0)),
+                    },
+                }
+            ]
+        }
+
+        predicted_label = str(prediction["predicted_label"])
+        is_benign = predicted_label.upper() == "BENIGN"
+        confidence = prediction.get("confidence")
+        confidence = (
+            float(confidence) if confidence is not None else None
+        )
+        probabilities = prediction.get("probabilities", {})
+
+        detection_payload = {
+            "events": [
+                {
+                    "external_event_id": "trawiq-ml-" + uuid4().hex,
+                    "external_flow_id": external_flow_id,
+                    "model_name": "TRAWIQ-SGD",
+                    "model_version": str(
+                        prediction.get("model_version", "V4")
+                    ),
+                    "predicted_class": predicted_label,
+                    "attack_type": None if is_benign else predicted_label,
+                    "classification_result": (
+                        "benign" if is_benign else "unconfirmed_prediction"
+                    ),
+                    # Non-BENIGN predictions remain unconfirmed. The backend's
+                    # default policy stores them without creating an alert.
+                    "is_attack": False if is_benign else None,
+                    "confidence_score": confidence,
+                    "detected_at": last_seen,
+                    "description": (
+                        "Experimental live ML prediction. This result is an "
+                        "investigation indicator, not proof of compromise."
+                    ),
+                    "recommended_action": (
+                        "Review the flow and corroborate this prediction with "
+                        "protocol rules and host/network telemetry. Do not "
+                        "block traffic based on this prediction alone."
+                    ),
+                    "evidence": {
+                        "probabilities": probabilities,
+                        "decision_margin": prediction.get("decision_margin"),
+                        "flow_close_reason": flow.get("close_reason"),
+                        "packet_count": packet_count,
+                        "byte_count": byte_count,
+                        "prediction_status": (
+                            "benign" if is_benign else "unconfirmed"
+                        ),
+                    },
+                    "src_ip": flow["src_ip"],
+                    "dst_ip": flow["dst_ip"],
+                    "src_port": int(flow["src_port"]),
+                    "dst_port": int(flow["dst_port"]),
+                    "protocol": flow["protocol"],
+                }
+            ]
+        }
+        return flow_payload, detection_payload
+
+    def _post(self, path: str, payload: dict) -> dict:
+        body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        request = Request(
+            self.base_url + path,
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                raw = response.read().decode("utf-8")
+        except HTTPError as error:
+            detail = error.read().decode("utf-8", errors="replace")
+            raise RuntimeError(
+                f"Backend returned HTTP {error.code}: {detail}"
+            ) from error
+        except (URLError, TimeoutError) as error:
+            raise RuntimeError(f"Backend is unavailable: {error}") from error
+        return json.loads(raw) if raw else {}
+
+    def ingest_completed_flow(self, flow: dict, prediction: dict) -> dict:
+        """Persist one flow, then persist its associated V4 prediction."""
+        flow_payload, detection_payload = self.build_payloads(flow, prediction)
+        flow_result = self._post("/api/v1/flows", flow_payload)
+        detection_result = self._post(
+            "/api/v1/detections/ml", detection_payload
+        )
+        return {
+            "flow": flow_result,
+            "detection": detection_result,
+            "external_flow_id": flow["external_flow_id"],
+        }
