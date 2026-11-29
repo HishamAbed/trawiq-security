@@ -37,8 +37,19 @@ def test_readiness_returns_503_when_db_unavailable() -> None:
 
 
 def test_production_requires_postgresql_database_url() -> None:
+    auth = {
+        "admin_username": "admin",
+        "admin_password": "a-long-production-password-123",
+        "session_secret": "s" * 40,
+        "ingest_api_key": "k" * 40,
+    }
     with pytest.raises(ValueError, match="DATABASE_URL must be set"):
-        Settings(app_env="production", database_url=None)
+        Settings(app_env="production", database_url=None, **auth)
 
     with pytest.raises(ValueError, match="supported PostgreSQL dialect"):
-        Settings(app_env="production", database_url="sqlite:///./local.db")
+        Settings(app_env="production", database_url="sqlite:///./local.db", **auth)
+
+
+def test_production_requires_strong_authentication_secrets() -> None:
+    with pytest.raises(ValueError, match="ADMIN_USERNAME"):
+        Settings(app_env="production", database_url="postgresql://user:pass@localhost/db")
