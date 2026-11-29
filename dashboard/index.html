@@ -221,7 +221,7 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     <details class="sensor-picker" id="sensorPicker">
       <summary class="state-pill offline sensor-summary" id="sensorSummary"><span id="sensorSummaryText">NO SENSOR REGISTERED</span></summary>
       <div class="sensor-popover">
-        <p>Choose the sensor machine, then select which network adapter it should capture. Available choices are reported by the running sensor agent.</p>
+        <p>Choose an online sensor, then select a capture-capable adapter. Changing the adapter selection sends the request automatically; the agent applies it on its next heartbeat.</p>
         <label>Sensor device<select id="sensorSelect"><option value="">Waiting for sensor…</option></select></label>
         <label>Network interface<select id="interfaceSelect"><option value="">No interfaces reported</option></select></label>
         <div class="sensor-meta" id="sensorInterfaceMeta">Start the sensor agent to discover Wi-Fi, Ethernet and other available adapters.</div>
@@ -324,12 +324,20 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
   let currentInterfaceSensorId = null;
   const baseUrl = () => "";
   const safe = (value) => value === null || value === undefined || value === "" ? "—" : String(value);
+  function parseServerDate(value) {
+    if (!value) return null;
+    const raw = String(value).trim();
+    // SQLite strips timezone metadata; backend timestamps are UTC.
+    const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+    const date = new Date(hasTimezone ? raw : raw + "Z");
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
   const dateText = (value) => {
     if (!value) return "—";
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+    const date = parseServerDate(value);
+    return date ? date.toLocaleString() : String(value);
   };
-  const makeCell = (row, value, className = "") => {
+  const makeCell =  const makeCell = (row, value, className = "") => {
     const cell = row.insertCell();
     cell.textContent = safe(value);
     if (className) cell.className = className;
@@ -373,19 +381,29 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     const select = $("interfaceSelect");
     const previousInterface = sensor && currentInterfaceSensorId === sensor.sensor_id ? select.value : "";
     select.replaceChildren();
+
     if (!sensor) {
       currentInterfaceSensorId = null;
       const option = document.createElement("option");
-      option.value = ""; option.textContent = "No sensor has checked in"; select.append(option);
+      option.value = "";
+      option.textContent = "No sensor has checked in";
+      select.append(option);
+      select.disabled = true;
       $("sensorSummaryText").textContent = "NO SENSOR REGISTERED";
       $("sensorSummary").className = "state-pill offline sensor-summary";
-      $("sensorInterfaceMeta").textContent = "Start the sensor agent with backend ingestion enabled to report this computer's network adapters.";
+      $("sensorInterfaceMeta").textContent =
+        "Start the sensor agent with backend ingestion enabled to report this computer's network adapters.";
       $("applyInterface").disabled = true;
       return;
     }
 
+    const lastSeen = parseServerDate(sensor.last_seen);
+    const heartbeatAgeMs = lastSeen ? Date.now() - lastSeen.getTime() : Number.POSITIVE_INFINITY;
+    const online = Number.isFinite(heartbeatAgeMs) &&
+      heartbeatAgeMs <= 30000 && heartbeatAgeMs >= -30000;
     const interfaces = Array.isArray(sensor.interfaces) ? sensor.interfaces : [];
     const requested = sensor.requested_interface || sensor.active_interface || "";
+
     for (const iface of interfaces) {
       const option = document.createElement("option");
       option.value = iface.name;
@@ -398,9 +416,12 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
       option.disabled = iface.can_capture === false;
       select.append(option);
     }
+
     if (!interfaces.length) {
       const option = document.createElement("option");
-      option.value = ""; option.textContent = "No interfaces reported"; select.append(option);
+      option.value = "";
+      option.textContent = "No interfaces reported";
+      select.append(option);
     } else if (interfaces.some(iface => iface.name === previousInterface && iface.can_capture !== false)) {
       select.value = previousInterface;
     } else if (interfaces.some(iface => iface.name === requested && iface.can_capture !== false)) {
@@ -411,18 +432,29 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     }
     currentInterfaceSensorId = sensor.sensor_id;
 
-    const lastSeen = sensor.last_seen ? new Date(sensor.last_seen) : null;
-    const online = lastSeen && !Number.isNaN(lastSeen.getTime()) && Date.now() - lastSeen.getTime() < 20000;
-    const switching = sensor.active_interface !== sensor.requested_interface;
-    const stateText = switching ? "INTERFACE SWITCH PENDING" : online ? "SENSOR ONLINE" : "SENSOR OFFLINE";
+    const switching = online && sensor.active_interface !== sensor.requested_interface;
+    const stateText = !online ? "SENSOR OFFLINE" : switching ? "INTERFACE SWITCH PENDING" : "SENSOR ONLINE";
     $("sensorSummaryText").textContent = stateText + " · " + safe(sensor.hostname);
-    $("sensorSummary").className = "state-pill sensor-summary " + (switching ? "pending" : online ? "online" : "offline");
-    $("sensorInterfaceMeta").textContent =
-      "Active: " + safe(sensor.active_interface) +
+    $("sensorSummary").className =
+      "state-pill sensor-summary " + (!online ? "offline" : switching ? "pending" : "online");
+
+    let meta = "Active: " + safe(sensor.active_interface) +
       " · Requested: " + safe(sensor.requested_interface) +
-      " · Last heartbeat: " + dateText(sensor.last_seen) +
-      (switching ? " · Waiting for the agent to apply the requested adapter." : "");
-    $("applyInterface").disabled = !interfaces.some(iface => iface.name === select.value && iface.can_capture !== false);
+      " · Last heartbeat: " + dateText(sensor.last_seen);
+    if (!online) {
+      meta += " · Heartbeat older than 30 seconds. Start/restart the sensor before changing adapters.";
+    } else if (switching) {
+      meta += " · Waiting for the agent to apply the requested adapter.";
+    } else {
+      meta += " · Choosing an adapter applies it automatically.";
+    }
+    $("sensorInterfaceMeta").textContent = meta;
+
+    const selectedIsCapturable = interfaces.some(
+      iface => iface.name === select.value && iface.can_capture !== false
+    );
+    select.disabled = !online || !selectedIsCapturable;
+    $("applyInterface").disabled = !online || !selectedIsCapturable;
   }
   function renderSensors(payload) {
     currentSensors = Array.isArray(payload.items) ? payload.items : [];
@@ -439,9 +471,12 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
       const option = document.createElement("option");
       option.value = ""; option.textContent = "Waiting for sensor…";
       sensorSelect.append(option);
+      sensorSelect.disabled = true;
     } else if (currentSensors.some(sensor => sensor.sensor_id === previous)) {
+      sensorSelect.disabled = false;
       sensorSelect.value = previous;
     } else {
+      sensorSelect.disabled = false;
       sensorSelect.value = currentSensors[0].sensor_id;
     }
     renderSelectedSensor();
@@ -450,17 +485,40 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     const sensor = selectedSensor();
     const interfaceName = $("interfaceSelect").value;
     if (!sensor || !interfaceName) return;
+
+    const lastSeen = parseServerDate(sensor.last_seen);
+    const heartbeatAgeMs = lastSeen ? Date.now() - lastSeen.getTime() : Number.POSITIVE_INFINITY;
+    const online = Number.isFinite(heartbeatAgeMs) &&
+      heartbeatAgeMs <= 30000 && heartbeatAgeMs >= -30000;
+    if (!online) {
+      setStatus("Sensor is offline. Start/restart the sensor agent before requesting an adapter change.", "error");
+      renderSelectedSensor();
+      return;
+    }
+
+    if (sensor.active_interface === interfaceName &&
+        sensor.requested_interface === interfaceName) {
+      setStatus("The sensor is already capturing on " + interfaceName + ".", "ok");
+      return;
+    }
+    if (sensor.requested_interface === interfaceName) {
+      setStatus("The sensor is already switching to " + interfaceName + ". Waiting for its next heartbeat.", "ok");
+      return;
+    }
+
     $("applyInterface").disabled = true;
+    $("interfaceSelect").disabled = true;
     try {
       await api("/api/v1/sensors/" + encodeURIComponent(sensor.sensor_id) + "/interface", {
         method:"PATCH",
         body:JSON.stringify({interface_name:interfaceName})
       });
       $("sensorPicker").open = false;
-      setStatus("Interface change requested: " + interfaceName + ". The sensor applies it on its next heartbeat (about 5 seconds).","ok");
+      setStatus("Switch requested: " + interfaceName + ". The sensor should apply it on its next heartbeat.", "ok");
       await refresh();
     } catch (error) {
-      setStatus(error.message,"error");
+      setStatus(error.message, "error");
+    } finally {
       renderSelectedSensor();
     }
   }
@@ -721,6 +779,7 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
   }
   $("refresh").addEventListener("click",refresh);
   $("sensorSelect").addEventListener("change",renderSelectedSensor);
+  $("interfaceSelect").addEventListener("change",applySelectedInterface);
   $("applyInterface").addEventListener("click",applySelectedInterface);
   $("logoutButton").addEventListener("click",async () => {
     try { await fetch("/auth/logout",{method:"POST",credentials:"same-origin"}); }
