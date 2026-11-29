@@ -6,37 +6,32 @@
 
 **Team Leader:** Engineer Hisham Abed
 
-TRAWIQ Security is a cybersecurity project designed to monitor, analyze, and detect suspicious network activities.
-
-The project aims to help security analysts identify potential network threats, analyze network traffic, extract meaningful traffic features, and support security investigations through detection techniques, Machine Learning, and intelligent analysis.
+TRAWIQ Security is a cybersecurity project designed to monitor, analyze, and detect suspicious network activities. It combines packet capture, network-flow processing, protocol-based detection, machine-learning classification, alert management, and analyst-facing tools.
 
 ---
 
 ## Project Objectives
 
-- Network traffic monitoring and analysis.
-- Packet capture and network protocol analysis.
-- Network flow generation and feature extraction.
-- Rule-based intrusion detection.
-- Machine Learning-based attack classification.
-- Behavioral analysis and threat correlation.
-- Security alert generation and management.
-- AI-assisted security investigation and reporting.
-- Centralized security monitoring through a web dashboard.
+- Monitor and analyze network traffic.
+- Capture packets and inspect network protocols.
+- Generate bidirectional network flows and extract traffic features.
+- Detect suspicious behavior using protocol-based rules.
+- Classify network flows using Machine Learning.
+- Normalize, correlate, and manage security alerts.
+- Explain alert evidence and recommend defensive investigation steps.
+- Present alert statistics and investigation queues through a web dashboard.
 
 ---
 
 ## Technologies
 
-- **Python** – Main programming language.
-- **Scapy** – Packet capture and network analysis.
-- **Pandas** – Data processing and analysis.
-- **NumPy** – Numerical operations.
-- **Scikit-learn** – Machine Learning.
-- **Joblib** – Saving and loading trained ML models.
-- **FastAPI / Backend Technologies** – Backend services (according to the backend implementation).
-- **React / Frontend Technologies** – Dashboard interface (according to the frontend implementation).
-- **PostgreSQL** – Database technology, subject to the final backend configuration.
+- **Python** — packet processing, detection, ML, and backend services.
+- **Scapy** — packet capture and protocol analysis.
+- **Pandas / NumPy** — data processing and numerical operations.
+- **Scikit-learn / Joblib** — model training, evaluation, and inference.
+- **FastAPI / SQLAlchemy / Alembic** — backend API and database layer.
+- **PostgreSQL** — persistent backend database (configured through the backend environment).
+- **JavaScript / Vite** — web dashboard development.
 
 ---
 
@@ -44,177 +39,221 @@ The project aims to help security analysts identify potential network threats, a
 
 ## Function 1: Packet Capture & Network Analysis
 
-**Status: Completed**
+**Status: Implemented**
 
-This function is responsible for capturing and analyzing network traffic.
-
-### Implemented Features
-
-- Reading PCAP files.
-- Live network traffic capture.
-- Automatic network interface discovery and selection.
+- PCAP file reading and live network capture.
+- Network interface discovery and selection.
 - IPv4 and IPv6 packet identification.
 - TCP, UDP, ICMP, ICMPv6, and ARP classification.
-- Source and destination IP extraction.
-- Source and destination port extraction.
-- Packet size analysis.
-- Protocol statistics.
-- Exporting captured traffic to CSV.
+- Source/destination IP and port extraction.
+- Packet-size and protocol statistics.
+- CSV export.
 
-### Live Capture Test
+A documented live-capture run processed 1,032 packets: 976 TCP, 50 UDP, 4 ICMPv6, and 2 ARP packets.
 
-| Metric | Result |
-|---|---:|
-| Total Captured Packets | 1032 |
-| TCP | 976 |
-| UDP | 50 |
-| ICMPv6 | 4 |
-| ARP | 2 |
+Example:
 
-**Output Files:**
-- `data/processed/live_capture.pcap`
-- `data/processed/live_traffic.csv`
+```powershell
+python .\capture\packet_capture.py --live --duration 30
+```
 
 ---
 
 ## Function 2: Data Preprocessing & Flow Feature Extraction
 
-**Status: Core Implementation and Tests Completed**
+**Status: Core implementation completed; live-to-model feature parity still requires validation**
 
-### A. CIC-IDS2017 Dataset Processing
+### CIC-IDS2017 processing
 
-Implemented operations:
+- Dataset inspection, cleaning, and validation.
+- Missing/infinite value checks.
+- Constant-feature and class-balance analysis.
+- Duplicate and conflicting-label investigation.
+- ML-ready dataset preparation and training-data shuffling.
 
-- Dataset inspection.
-- Missing and infinite values detection and handling.
-- Data cleaning and validation.
-- Feature analysis and removal of constant features.
-- Class distribution analysis.
-- Duplicate records analysis.
-- Conflicting label investigation.
-- Dataset preparation and training data shuffling.
-- ML-ready dataset generation.
+Recorded dataset summary: 8 source files, 2,830,743 original rows, 79 original columns, 15 classes, and 2,258,978 shuffled training rows. Eight constant features were removed during preparation.
 
-### Dataset Processing Results
+### Live flow extraction
 
-| Metric | Result |
-|---|---:|
-| Original Dataset Files | 8 |
-| Original Rows | 2,830,743 |
-| Original Columns | 79 |
-| Prepared Features | 70 |
-| Prepared Columns Including Label | 71 |
-| Classes | 15 |
-| Rows in ML Dataset Copy | 2,823,723 |
-| Training Rows Shuffled | 2,258,978 |
+- Bidirectional TCP/UDP flow identification.
+- Forward/backward packet classification.
+- TCP FIN/RST termination and inactivity timeouts.
+- Packet, byte, duration, rate, TCP-flag, and inter-arrival statistics.
+- CSV output.
 
-Eight constant features were removed during feature preparation.
+A documented test processed 1,030 IP packets into 98 flows, with 37 output columns and no NaN or infinite values.
 
-Conflicting-label feature groups were investigated and excluded from the ML-ready copy, without modifying the original cleaned and prepared datasets.
-
-### B. Live Flow Feature Extraction
-
-Implemented features:
-
-- Bidirectional flow identification.
-- Source and destination endpoint tracking.
-- Forward and backward packet classification.
-- TCP connection termination using FIN and RST flags.
-- Flow inactivity timeout (120 seconds).
-- Packet length statistics.
-- Flow duration calculation.
-- Flow packet and byte counts.
-- Flow bytes-per-second and packets-per-second.
-- TCP flag statistics.
-- Flow inter-arrival time statistics.
-- CSV export.
-
-### Live Flow Extraction Test
-
-| Metric | Result |
-|---|---:|
-| Total Captured Packets | 1032 |
-| Extracted IP Packets | 1030 |
-| ARP Packets | 2 |
-| Total Extracted Flows | 98 |
-| Extracted Flow Columns | 37 |
-| Forward Packets | 534 |
-| Backward Packets | 496 |
-| Unsupported Packets | 0 |
-| Empty Flows | 0 |
-| Negative Durations | 0 |
-| NaN Values | 0 |
-| Infinite Values | 0 |
-
-Forward and backward packet totals were verified:
-
-`534 + 496 = 1030`
-
-**Output File:**
-
-`data/processed/flows/live_capture_flows.csv`
-
-**Technical Note:** The custom live flow extractor currently provides 37 output columns. Its feature definitions are not identical to CICFlowMeter or the original CIC-IDS2017 feature schema. The ML V4 model uses a separate 69-feature schema. Semantic compatibility between live features and the model input requires further validation before production integration.
+**Integration limitation:** the existing preprocessing flow extractor produces 37 columns, while ML V4 expects 69 features. The separate live V4 extractor produces 69 named values, but exact semantic parity with the CICFlowMeter training features has not yet been established. Do not treat live predictions as production-validated until reference-PCAP parity tests are completed.
 
 ---
 
 ## Function 3: Detection Rules & Security Research
 
-**Status: Core Protocol Analyzers and Tests Implemented**
+**Status: Protocol analyzers and integrated PCAP detection implemented**
 
-This function is responsible for analyzing network traffic and identifying suspicious activities using protocol-based detection rules.
+The detection layer analyzes PCAP files and combines protocol-specific results.
 
-The detection layer analyzes PCAP files directly and does not duplicate packet capture or bidirectional flow feature extraction.
+- **TCP:** handshake and session indicators, SYN flood, and suspicious flag combinations.
+- **UDP:** packet-rate/flood indicators, distributed destination-rate indicators, and destination-port scan indicators.
+- **ICMP / ICMPv6:** echo flood, ping sweep, and Neighbor Discovery statistics.
+- **ARP:** IP-to-MAC conflict, scanning, and gratuitous ARP burst indicators.
+- **DNS:** query/response statistics, query bursts, NXDOMAIN bursts, long-name and possible tunneling indicators.
+- **Alert Manager:** normalized alerts, severity, deduplication, summaries, and JSON export.
 
-### Implemented Detection Modules
-
-**TCP Analysis**
-- TCP session and connection analysis.
-- TCP handshake validation.
-- SYN flood detection indicators.
-- TCP flag anomaly indicators.
-- Retransmission deduplication.
-
-**UDP Analysis**
-- UDP packet-rate analysis.
-- UDP flood indicators.
-- Distributed destination-rate indicators.
-- UDP destination-port scan indicators.
-
-**ICMP / ICMPv6 Analysis**
-- Echo-request flood indicators.
-- Ping-sweep indicators.
-- ICMPv6 Neighbor Discovery statistics.
-
-**ARP Analysis**
-- IP-to-MAC conflict indicators.
-- ARP scanning indicators.
-- Gratuitous ARP burst detection.
-
-**DNS Analysis**
-- DNS query and response statistics.
-- Query-rate and NXDOMAIN burst indicators.
-- Long and high-entropy query-name indicators for possible DNS tunneling.
-
-### Alert Management
-
-- Normalized alert structure.
-- Severity classification.
-- Time-bucket alert deduplication.
-- Alert summaries.
-- Optional JSON export.
-
-### Integrated Detection Engine
-
-The integrated detection engine runs protocol analyzers against a PCAP file and combines the resulting alerts.
-
-Run the detection engine:
+Run:
 
 ```powershell
 python -m detection.detector --pcap data/processed/live_capture.pcap
 ```
 
-Export alerts as JSON:
+Optional JSON export:
 
 ```powershell
-python -m detection.detector --pcap data/processed/live
+python -m detection.detector --pcap data/processed/live_capture.pcap --alerts-json output/alerts.json
+```
+
+---
+
+## Function 4: Machine Learning
+
+**Status: V2, V3, and V4 pipelines/artifacts are present; V4 is the selected project model**
+
+The V4 predictor loads its model, scaler, class list, and 69-feature schema once, validates feature names/order and model classes, rejects missing or non-finite input values, and returns the predicted class with available confidence/decision information.
+
+V4 training uses chunked incremental SGD and selects candidates using validation Macro F1. The final test split is not used for training or candidate selection.
+
+### V4 validation snapshot
+
+| Metric | Result |
+|---|---:|
+| Validation rows | 338,847 |
+| Features | 69 |
+| Classes | 15 |
+| Validation Macro F1 | 26.10% |
+| Accuracy | 87.71% |
+| Weighted F1 | 87.65% |
+| Attack Macro Recall | 27.09% |
+| BENIGN False Positive Rate | 7.45% |
+
+**Model limitation:** the dataset is highly imbalanced. Accuracy is not sufficient to describe attack-class performance; several minority classes still need improvement. These are validation metrics, not final test-set results or a guarantee of real-world detection performance.
+
+Check predictor readiness:
+
+```powershell
+python -m ml_models.predict_v4
+```
+
+---
+
+## Function 5: AI-Assisted Alert Explanation
+
+**Status: Initial offline explanation module implemented**
+
+The current assistant milestone is deterministic and offline; it is not represented as a connected generative LLM.
+
+- Explains known protocol-rule alerts and selected ML labels.
+- Returns alert context, evidence, and recommended defensive checks.
+- Provides a safe fallback for unknown alert types.
+- States limitations and does not treat an ML prediction as a confirmed incident.
+- Does not send network telemetry to an external service.
+
+Run the demonstration:
+
+```powershell
+python -m ai_assistant.explain_alert
+```
+
+---
+
+## Function 6: Web Dashboard
+
+**Status: Initial API-connected dashboard implemented; runtime integration/deployment verification pending**
+
+The Vite dashboard reads real data from the FastAPI backend; it does not use mock alert records.
+
+- Backend health/connection status.
+- Total, new, and last-24-hour alert counters.
+- Severity and alert-status distributions.
+- Recent alert table with severity/status filters.
+- Alert status updates through the backend API.
+
+See [dashboard/README.md](dashboard/README.md) for setup and run instructions.
+
+---
+
+## Backend & Alert Engine
+
+The backend implementation is under `backend/` and includes FastAPI routes, alert processing, SQLAlchemy models, Alembic migrations, and API tests. Its setup and API contracts are documented in [backend/README.md](backend/README.md) and [backend/docs/API_CONTRACTS.md](backend/docs/API_CONTRACTS.md).
+
+The backend and dashboard must be configured and run together for end-to-end dashboard operation.
+
+---
+
+## Testing
+
+Run the Python test suite from the repository root:
+
+```powershell
+python -m pytest -q
+```
+
+The previously recorded project test run reported **24 passed** with Scapy deprecation warnings. New AI-assistant tests have been added on the integration branch and must be run together with the existing suite before this branch is considered fully verified.
+
+Run the AI-assistant tests independently:
+
+```powershell
+python -m unittest discover -s tests -p "test_ai_assistant.py" -v
+```
+
+Build the dashboard:
+
+```powershell
+cd dashboard
+npm install
+npm run build
+```
+
+---
+
+## Repository Structure
+
+```text
+TRAWIQ-Security/
+├── ai_assistant/
+├── backend/
+├── capture/
+├── dashboard/
+│   ├── src/
+│   ├── index.html
+│   └── package.json
+├── data/
+│   ├── raw/
+│   └── processed/
+├── detection/
+├── ml_models/
+│   └── saved/
+├── preprocessing/
+├── tests/
+├── main.py
+├── requirements.txt
+└── README.md
+```
+
+Large datasets, local environments, generated output, and secrets are intentionally excluded from Git by `.gitignore`. Obtain the CIC-IDS2017 dataset separately and configure local environment variables as documented by each component.
+
+---
+
+## Current Project Readiness
+
+The repository contains implementations for packet capture, preprocessing, protocol detection, ML prediction, an offline alert-explanation module, and an initial dashboard.
+
+**Remaining integration work:**
+1. Validate live 69-feature calculations against a trusted CICFlowMeter/reference-PCAP output.
+2. Connect the live capture/flow pipeline to backend ingestion and verify stable flow/event identifiers.
+3. Run backend tests and verify database migrations against the intended PostgreSQL version.
+4. Run the dashboard against a live backend and verify alert listing/status updates.
+5. Add representative benign and attack PCAP integration tests.
+6. Evaluate ML V4 on an untouched final test split and improve minority-class recall.
+7. Decide whether a future generative assistant is required and, if so, define provider, privacy, and credentials policies first.
+
+The project should not be described as production-ready until these end-to-end checks pass.
