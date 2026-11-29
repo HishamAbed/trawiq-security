@@ -176,9 +176,11 @@ class BackendIngestClient:
         self,
         interfaces: list[dict],
         active_interface: str,
-        agent_version: str = "0.2.0",
+        agent_version: str = "0.3.0",
+        telemetry: dict | None = None,
     ) -> dict:
-        """Report available adapters and receive the operator's requested adapter."""
+        """Report adapter inventory and actual capture counters/header events."""
+        metrics = telemetry or {}
         return self._post(
             "/api/v1/sensors/heartbeat",
             {
@@ -187,6 +189,13 @@ class BackendIngestClient:
                 "interfaces": interfaces,
                 "active_interface": active_interface,
                 "agent_version": agent_version,
+                "capture_state": metrics.get("capture_state", "starting"),
+                "packet_count": int(metrics.get("packet_count", 0)),
+                "byte_count": int(metrics.get("byte_count", 0)),
+                "packets_per_second": float(metrics.get("packets_per_second", 0)),
+                "bytes_per_second": float(metrics.get("bytes_per_second", 0)),
+                "last_packet_at": metrics.get("last_packet_at"),
+                "recent_packets": list(metrics.get("recent_packets", []))[-100:],
             },
         )
 

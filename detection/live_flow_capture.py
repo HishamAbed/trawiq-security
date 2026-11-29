@@ -1,7 +1,9 @@
 """TRAWIQ Security - Live Network Capture + AI Detection."""
 
 import argparse
+from collections import deque
 import os
+import time
 
 from scapy.all import sniff
 
@@ -9,6 +11,7 @@ from detection.backend_ingest import BackendIngestClient
 from detection.live_capture import LiveCapture
 from detection.live_flow_manager import LiveFlowManager
 from detection.live_feature_extractor import LiveFeatureExtractor
+from detection.live_packet_telemetry import summarize_packet
 from ml_models.predict_v4 import TrawiqV4Predictor
 
 
@@ -170,10 +173,22 @@ def main(argv=None):
 
     flow_manager = LiveFlowManager(on_flow=handle_completed_flow)
     captured_packets = 0
+    captured_bytes = 0
+    pending_packet_events = deque(maxlen=100)
+    last_packet_at = None
+    last_heartbeat_time = time.monotonic()
+    last_heartbeat_packets = 0
+    last_heartbeat_bytes = 0
 
     def process_live_packet(packet):
-        nonlocal captured_packets
+        nonlocal captured_packets, captured_bytes, last_packet_at
         captured_packets += 1
+        packet_size = int(len(packet))
+        captured_bytes += packet_size
+        if backend_client is not None:
+            packet_event = summarize_packet(packet, selected)
+            pending_packet_events.append(packet_event)
+            last_packet_at = packet_event["timestamp"]
         flow_manager.process_packet(packet)
 
         if captured_packets % 100 == 0:
@@ -186,17 +201,35 @@ def main(argv=None):
 
     heartbeat_confirmed = False
 
-    def sync_sensor_configuration():
+    def sync_sensor_configuration(capture_state="starting"):
         nonlocal selected, heartbeat_confirmed
+        nonlocal last_heartbeat_time, last_heartbeat_packets, last_heartbeat_bytes
         if backend_client is None:
             return
 
         try:
             discovered_interfaces = interface_manager.get_interfaces()
+            now = time.monotonic()
+            elapsed = max(now - last_heartbeat_time, 0.001)
+            telemetry = {
+                "capture_state": capture_state,
+                "packet_count": captured_packets,
+                "byte_count": captured_bytes,
+                "packets_per_second": max(0.0, (captured_packets - last_heartbeat_packets) / elapsed),
+                "bytes_per_second": max(0.0, (captured_bytes - last_heartbeat_bytes) / elapsed),
+                "last_packet_at": last_packet_at,
+                "recent_packets": list(pending_packet_events),
+            }
             response = backend_client.send_sensor_heartbeat(
                 discovered_interfaces,
                 selected.name,
+                telemetry=telemetry,
             )
+            # Clear only after the server confirms that this batch was stored.
+            pending_packet_events.clear()
+            last_heartbeat_time = now
+            last_heartbeat_packets = captured_packets
+            last_heartbeat_bytes = captured_bytes
             requested_name = response.get("requested_interface") or selected.name
             if not heartbeat_confirmed:
                 heartbeat_confirmed = True
@@ -248,22 +281,27 @@ def main(argv=None):
     if backend_client:
         print("Remote interface selector: ENABLED")
         print("Sensor ID:", backend_client.sensor_id)
-        sync_sensor_configuration()
-        print("Heartbeat / interface polling: every 5 seconds")
+        sync_sensor_configuration(capture_state="starting")
+        print("Heartbeat / live packet telemetry: every 2 seconds")
+        print("Packet headers sent to dashboard: ENABLED")
     print("Press CTRL+C to stop.")
     print("=" * 70)
 
     capture_error = None
     try:
+        next_heartbeat_at = time.monotonic() + 2.0
         while True:
-            sync_sensor_configuration()
             try:
                 sniff(
                     iface=selected,
                     prn=process_live_packet,
                     store=False,
-                    timeout=5,
+                    timeout=1,
                 )
+                now = time.monotonic()
+                if backend_client is not None and now >= next_heartbeat_at:
+                    sync_sensor_configuration(capture_state="capturing")
+                    next_heartbeat_at = now + 2.0
             except KeyboardInterrupt:
                 raise
             except Exception as error:
@@ -281,6 +319,8 @@ def main(argv=None):
         print("LIVE AI DETECTION SUMMARY")
         print("=" * 70)
         print("Captured packets:", captured_packets)
+        print("Captured bytes:", captured_bytes)
+        print("Last packet:", last_packet_at or "No packets captured")
         for name, value in flow_manager.get_stats().items():
             print(f"{name.replace('_', ' ').title()}: {value}")
         print("=" * 70)

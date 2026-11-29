@@ -62,6 +62,15 @@ def sensor_heartbeat(
             requested_interface=payload.active_interface,
             agent_version=payload.agent_version,
             last_seen=now,
+            capture_state=payload.capture_state,
+            packet_count=payload.packet_count,
+            byte_count=payload.byte_count,
+            packets_per_second=payload.packets_per_second,
+            bytes_per_second=payload.bytes_per_second,
+            last_packet_at=payload.last_packet_at,
+            recent_packets=[
+                item.model_dump(mode="json") for item in payload.recent_packets
+            ],
             created_at=now,
             updated_at=now,
         )
@@ -73,6 +82,16 @@ def sensor_heartbeat(
         sensor.agent_version = payload.agent_version
         sensor.last_seen = now
         sensor.updated_at = now
+        sensor.capture_state = payload.capture_state
+        sensor.packet_count = payload.packet_count
+        sensor.byte_count = payload.byte_count
+        sensor.packets_per_second = payload.packets_per_second
+        sensor.bytes_per_second = payload.bytes_per_second
+        if payload.last_packet_at is not None:
+            sensor.last_packet_at = payload.last_packet_at
+        if payload.recent_packets:
+            new_packets = [item.model_dump(mode="json") for item in payload.recent_packets]
+            sensor.recent_packets = ((sensor.recent_packets or []) + new_packets)[-100:]
         if sensor.requested_interface not in available_names:
             sensor.requested_interface = payload.active_interface
 

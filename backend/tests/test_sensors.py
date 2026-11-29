@@ -163,3 +163,57 @@ def test_offline_sensor_cannot_receive_interface_change_request(
     )
     assert response.status_code == 409
     assert "offline" in response.json()["detail"].lower()
+
+
+
+def test_sensor_heartbeat_persists_actual_packet_telemetry(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    payload = _heartbeat_payload()
+    packet_timestamp = utc_now().isoformat()
+    payload.update(
+        {
+            "capture_state": "capturing",
+            "packet_count": 125,
+            "byte_count": 18420,
+            "packets_per_second": 12.5,
+            "bytes_per_second": 1842.0,
+            "last_packet_at": packet_timestamp,
+            "recent_packets": [
+                {
+                    "timestamp": packet_timestamp,
+                    "interface_name": "Wi-Fi",
+                    "direction": "OUTBOUND",
+                    "src_ip": "192.168.1.20",
+                    "dst_ip": "1.1.1.1",
+                    "src_port": 51515,
+                    "dst_port": 443,
+                    "src_mac": "00:11:22:33:44:55",
+                    "dst_mac": "aa:bb:cc:dd:ee:ff",
+                    "protocol": "TCP",
+                    "length": 74,
+                }
+            ],
+        }
+    )
+
+    response = client.post("/api/v1/sensors/heartbeat", json=payload)
+    assert response.status_code == 200
+
+    listing = client.get("/api/v1/sensors")
+    assert listing.status_code == 200
+    sensor = listing.json()["items"][0]
+    assert sensor["capture_state"] == "capturing"
+    assert sensor["packet_count"] == 125
+    assert sensor["byte_count"] == 18420
+    assert sensor["packets_per_second"] == 12.5
+    assert sensor["bytes_per_second"] == 1842.0
+    assert sensor["recent_packets"][0]["protocol"] == "TCP"
+    assert sensor["recent_packets"][0]["dst_ip"] == "1.1.1.1"
+    assert "payload" not in sensor["recent_packets"][0]
+
+    stored = db_session.get(Sensor, "sensor-test-001")
+    assert stored is not None
+    assert stored.packet_count == 125
+    assert len(stored.recent_packets) == 1

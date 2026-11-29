@@ -267,11 +267,12 @@ See [Backend README](backend/README.md) for database configuration, migrations, 
 
 The `dashboard/` folder contains the dependency-free SOC dashboard served by the FastAPI backend:
 - Overview, alert queue, detections, completed network flows, threat hunt, and analyst actions.
-- Sensor registry showing machine name, adapter category, IPv4/MAC, active adapter, requested adapter, and heartbeat age.
-- Adapter selection with automatic request submission; the running sensor applies the change on its next heartbeat.
+- Live Packets monitor showing actual Scapy-captured packet headers from the selected sensor, with session totals, packets/second, bytes/second, last packet time, source/destination, protocol and size.
+- Search and protocol filters for the rolling packet feed; sensor metrics and packet headers refresh every two seconds.
+- Sensor interface selection with automatic request submission; the running sensor applies the change on its next heartbeat.
 - Alert inspection, filtering, status updates, and manual/automatic refresh.
 
-`FLOW FEED IDLE` means no completed flows have arrived yet; it does not mean the backend is disconnected. `SENSOR OFFLINE` means the dashboard has not received a sensor heartbeat in the last 30 seconds.
+The packet monitor is separate from the completed-flow table: packets are reported as soon as they are observed, while a bidirectional flow appears after the flow manager closes it. The packet feed sends header metadata only; packet payloads are not sent or stored. It can show only traffic visible to the selected adapter.
 
 For a single-machine demo, copy `backend/.env.example` to `backend/.env`, set unique `ADMIN_PASSWORD`, `SESSION_SECRET`, and `INGEST_API_KEY` values, run migrations, and start the backend:
 

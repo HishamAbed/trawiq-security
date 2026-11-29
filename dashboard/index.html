@@ -189,6 +189,31 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
 .sensor-apply{width:100%}
 .sensor-picker[open] .sensor-summary{border-color:#4b8096}
 @media(max-width:700px){.sensor-picker{order:-1}.sensor-summary{max-width:100%}.sensor-popover{left:0;right:auto}}
+/* Live packet monitor — values are supplied by the running Scapy sensor. */
+.packet-live-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.packet-live-dot{width:9px;height:9px;border-radius:50%;background:var(--amber);box-shadow:0 0 12px currentColor}
+.packet-live-dot.on{background:var(--green);animation:packet-live-pulse 1.5s ease-in-out infinite}
+@keyframes packet-live-pulse{50%{opacity:.35;box-shadow:0 0 3px currentColor}}
+.packet-state-text{font-size:10px;font-weight:900;letter-spacing:.1em;color:var(--amber)}
+.packet-state-text.on{color:var(--green)}
+.packet-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0}
+.packet-metric{background:#091725;border:1px solid #20364b;border-radius:11px;padding:12px;min-width:0}
+.packet-metric span{display:block;font-size:9px;letter-spacing:.09em;color:var(--muted);font-weight:800}
+.packet-metric strong{display:block;font-size:21px;line-height:1.25;margin-top:6px;overflow-wrap:anywhere}
+.packet-metric small{font-size:9px;color:var(--muted)}
+.packet-monitor-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:10px;margin:7px 0 12px}
+.packet-feed-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.packet-feed-tools input{flex:1;min-width:190px}
+.packet-feed-tools select{min-width:130px}
+.packet-feed-table table{min-width:940px}
+.packet-feed-table td{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10px}
+.packet-direction{font-size:9px;font-weight:900;letter-spacing:.04em}
+.packet-direction.out{color:#74e6b4}.packet-direction.in{color:#82c4ff}.packet-direction.other{color:#b4a4da}
+.packet-empty{padding:28px 15px;text-align:center;color:var(--muted);font-size:11px;line-height:1.8}
+.packet-feed-note{color:var(--muted);font-size:9px;line-height:1.6;margin-top:10px}
+@media(max-width:1100px){.packet-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.packet-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.packet-metric strong{font-size:18px}}
+
 
 </style>
 <body>
@@ -204,7 +229,8 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
   <nav class="side-nav">
     <a href="#alerts"><span class="nav-icon">⚑</span> Alerts</a>
     <a href="#detections"><span class="nav-icon">✳</span> Detections</a>
-    <a href="#traffic"><span class="nav-icon">⇄</span> Live Traffic</a>
+    <a href="#liveMonitor"><span class="nav-icon">⌁</span> Live Packets</a>
+    <a href="#traffic"><span class="nav-icon">⇄</span> Live Flows</a>
     <a href="#hunt"><span class="nav-icon">⌕</span> Threat Hunt</a>
   </nav>
   <div class="side-label">RESPOND</div>
@@ -253,6 +279,50 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     <div class="metric"><div class="metric-label">ALERTS · LAST 24H</div><div class="metric-value" id="alerts24h">—</div><div class="metric-foot">Newly recorded in 24 hours</div></div>
   </section>
 
+  <section class="panel section" id="liveMonitor">
+    <div class="panel-head section-title">
+      <div>
+        <h2>LIVE WI-FI / NETWORK PACKET MONITOR</h2>
+        <div class="sub">Actual packet headers captured by the selected sensor. New observations appear automatically.</div>
+      </div>
+      <div class="packet-live-head">
+        <i class="packet-live-dot" id="packetLiveDot"></i>
+        <span class="packet-state-text" id="packetCaptureState">SENSOR NOT CONNECTED</span>
+        <span class="capture-tag" id="packetInterfaceTag">INTERFACE: —</span>
+      </div>
+    </div>
+    <div class="packet-metrics">
+      <div class="packet-metric"><span>PACKETS CAPTURED THIS SESSION</span><strong id="packetTotalCount">—</strong><small>Real packets received by Scapy</small></div>
+      <div class="packet-metric"><span>PACKETS / SECOND</span><strong id="packetRate">—</strong><small>Average since last heartbeat</small></div>
+      <div class="packet-metric"><span>DATA CAPTURED</span><strong id="packetBytes">—</strong><small>Total captured bytes this session</small></div>
+      <div class="packet-metric"><span>DATA / SECOND</span><strong id="packetByteRate">—</strong><small>Average bytes per second</small></div>
+      <div class="packet-metric"><span>LAST PACKET</span><strong id="packetLastSeen">—</strong><small id="packetLastSeenAge">Waiting for first packet</small></div>
+    </div>
+    <div class="packet-monitor-meta">
+      <span id="packetFeedSummary">Waiting for a live sensor heartbeat…</span>
+      <span id="packetFeedUpdated">Live feed refreshes every 2 seconds</span>
+    </div>
+    <div class="packet-feed-tools">
+      <input id="packetSearch" type="search" placeholder="Filter by IP address, port or interface…" autocomplete="off">
+      <select id="packetProtocolFilter">
+        <option value="all">All protocols</option>
+        <option value="TCP">TCP</option>
+        <option value="UDP">UDP</option>
+        <option value="ICMP">ICMP</option>
+        <option value="ICMPv6">ICMPv6</option>
+        <option value="ARP">ARP</option>
+      </select>
+      <button class="small ghost" id="clearPacketFilters" type="button">Clear filters</button>
+    </div>
+    <div class="table-wrap packet-feed-table">
+      <table>
+        <thead><tr><th>Observed at</th><th>Direction</th><th>Source IP : Port</th><th>Destination IP : Port</th><th>Protocol</th><th>Size</th><th>Interface</th></tr></thead>
+        <tbody id="livePacketsBody"><tr><td colspan="7" class="packet-empty">No packets received yet. Start the sensor and generate normal network activity to see real traffic here.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="packet-feed-note">Privacy: the sensor sends packet header metadata only (addresses, ports, protocol, size and time). Packet payload/content is not sent to this feed or stored by this feature. This view shows only traffic visible to the selected network adapter.</div>
+  </section>
+
   <section class="overview-grid">
     <article class="panel engine-card">
       <div class="panel-head"><h2>AI / MACHINE LEARNING ENGINE</h2><span class="capture-tag">V4 CLASSIFIER</span></div>
@@ -292,7 +362,7 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
   <section class="panel section" id="traffic">
     <div class="panel-head"><div><h2>LIVE NETWORK TRAFFIC</h2><div class="sub">Completed bidirectional flows · source/destination IPs, ports, protocols and packet counts.</div></div><div class="actions"><span class="capture-tag" id="captureInterfaceTag">INTERFACE: UNKNOWN</span><span class="capture-tag" id="flowFreshness">NO FLOW DATA</span></div></div>
     <div class="table-wrap"><table><thead><tr><th>Last seen</th><th>Source IP : Port</th><th>Destination IP : Port</th><th>Protocol</th><th>Packets</th><th>Bytes</th><th>Flow details</th></tr></thead><tbody id="flowsBody"><tr><td colspan="7" class="empty">No live network flows received yet.</td></tr></tbody></table></div>
-    <div class="sub" style="margin-top:10px">Each row represents a completed bidirectional flow, not an individual packet. Interface details appear with the first received flow because the current API has no independent sensor-heartbeat endpoint.</div>
+    <div class="sub" style="margin-top:10px">Each row represents a completed bidirectional flow, not an individual packet. See Live Packets above for individual packet headers as they arrive.</div>
   </section>
 
   <section class="panel section" id="hunt">
@@ -322,6 +392,8 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
   let currentAlerts = [];
   let currentSensors = [];
   let currentInterfaceSensorId = null;
+  let sensorFeedTimer = null;
+  let sensorFeedBusy = false;
   const baseUrl = () => "";
   const safe = (value) => value === null || value === undefined || value === "" ? "—" : String(value);
   function parseServerDate(value) {
@@ -480,6 +552,123 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
       sensorSelect.value = currentSensors[0].sensor_id;
     }
     renderSelectedSensor();
+    renderLivePacketMonitor();
+  }
+  function formatByteSize(value) {
+    let size = Math.max(0, Number(value) || 0);
+    const units = ["B","KB","MB","GB","TB"];
+    let unit = 0;
+    while (size >= 1024 && unit < units.length - 1) {
+      size /= 1024;
+      unit += 1;
+    }
+    return (unit === 0 ? size.toLocaleString() : size.toFixed(1)) + " " + units[unit];
+  }
+  function packetEndpoint(ip, port, mac) {
+    const address = ip || mac || "—";
+    return port === null || port === undefined ? address : address + ":" + port;
+  }
+  function renderLivePacketMonitor() {
+    const body = $("livePacketsBody");
+    const sensor = selectedSensor();
+    if (!sensor) {
+      $("packetLiveDot").classList.remove("on");
+      $("packetCaptureState").textContent = "SENSOR NOT CONNECTED";
+      $("packetCaptureState").className = "packet-state-text";
+      $("packetInterfaceTag").textContent = "INTERFACE: —";
+      $("packetTotalCount").textContent = "—";
+      $("packetRate").textContent = "—";
+      $("packetBytes").textContent = "—";
+      $("packetByteRate").textContent = "—";
+      $("packetLastSeen").textContent = "—";
+      $("packetLastSeenAge").textContent = "Waiting for first packet";
+      $("packetFeedSummary").textContent = "Start the Sensor Agent to begin live capture.";
+      emptyRow(body,7,"No live sensor is registered. Start the Sensor Agent to display real packets.");
+      return;
+    }
+
+    const heartbeat = parseServerDate(sensor.last_seen);
+    const ageMs = heartbeat ? Date.now() - heartbeat.getTime() : Number.POSITIVE_INFINITY;
+    const online = Number.isFinite(ageMs) && ageMs >= -30000 && ageMs <= 30000;
+    const capturing = online && sensor.capture_state === "capturing";
+    $("packetLiveDot").classList.toggle("on",capturing);
+    $("packetCaptureState").textContent = capturing
+      ? "CAPTURE ACTIVE"
+      : online ? "SENSOR CONNECTED · " + String(sensor.capture_state || "STARTING").toUpperCase()
+        : "SENSOR OFFLINE";
+    $("packetCaptureState").className = "packet-state-text" + (capturing ? " on" : "");
+    $("packetInterfaceTag").textContent = "INTERFACE: " + safe(sensor.active_interface);
+    $("packetTotalCount").textContent = Number(sensor.packet_count || 0).toLocaleString();
+    $("packetRate").textContent = Number(sensor.packets_per_second || 0).toFixed(1);
+    $("packetBytes").textContent = formatByteSize(sensor.byte_count || 0);
+    $("packetByteRate").textContent = formatByteSize(sensor.bytes_per_second || 0) + "/s";
+
+    const lastPacket = parseServerDate(sensor.last_packet_at);
+    $("packetLastSeen").textContent = lastPacket
+      ? lastPacket.toLocaleTimeString()
+      : "—";
+    $("packetLastSeenAge").textContent = lastPacket
+      ? Math.max(0,Math.floor((Date.now() - lastPacket.getTime()) / 1000)) + " sec ago"
+      : "No packets observed yet";
+
+    const packets = Array.isArray(sensor.recent_packets) ? sensor.recent_packets.slice().reverse() : [];
+    const search = $("packetSearch").value.trim().toLowerCase();
+    const protocol = $("packetProtocolFilter").value;
+    const filtered = packets.filter(packet => {
+      if (protocol !== "all" && String(packet.protocol || "").toUpperCase() !== protocol) return false;
+      if (!search) return true;
+      return [
+        packet.src_ip,packet.dst_ip,packet.src_port,packet.dst_port,
+        packet.src_mac,packet.dst_mac,packet.interface_name,packet.protocol,packet.direction
+      ].some(value => String(value ?? "").toLowerCase().includes(search));
+    });
+
+    $("packetFeedSummary").textContent = !online
+      ? "Sensor heartbeat is stale. Last known counters are shown; live packet updates have stopped."
+      : capturing
+        ? "Receiving real packet telemetry from " + safe(sensor.hostname) + " · " + packets.length + " recent packet headers buffered."
+        : "Sensor is connected but packet capture has not entered the active state yet.";
+
+    body.replaceChildren();
+    if (!filtered.length) {
+      const message = !packets.length
+        ? (capturing
+          ? "Capture is active on " + safe(sensor.active_interface) + ", but no packets have been observed yet. Generate normal network activity and wait for the next packets."
+          : "No real packet headers have been received from this sensor yet.")
+        : "No packets match the current search and protocol filters.";
+      emptyRow(body,7,message);
+    } else {
+      for (const packet of filtered.slice(0,50)) {
+        const row = body.insertRow();
+        const direction = String(packet.direction || "OBSERVED").toUpperCase();
+        makeCell(row,dateText(packet.timestamp));
+        const directionCell = row.insertCell();
+        directionCell.textContent = direction;
+        directionCell.className = "packet-direction " +
+          (direction === "OUTBOUND" ? "out" : direction === "INBOUND" ? "in" : "other");
+        makeCell(row,packetEndpoint(packet.src_ip,packet.src_port,packet.src_mac),"ip-cell");
+        makeCell(row,packetEndpoint(packet.dst_ip,packet.dst_port,packet.dst_mac),"ip-cell");
+        makeCell(row,packet.protocol,"proto");
+        makeCell(row,formatByteSize(packet.length));
+        makeCell(row,packet.interface_name);
+      }
+    }
+    $("packetFeedUpdated").textContent = "Dashboard updated " + new Date().toLocaleTimeString() + " · polls every 2 seconds";
+  }
+  async function refreshLiveSensorTelemetry() {
+    if (sensorFeedBusy || document.visibilityState === "hidden") return;
+    sensorFeedBusy = true;
+    try {
+      const sensors = await api("/api/v1/sensors");
+      renderSensors(sensors);
+    } catch (error) {
+      $("packetCaptureState").textContent = "LIVE TELEMETRY API ERROR";
+      $("packetCaptureState").className = "packet-state-text";
+      $("packetLiveDot").classList.remove("on");
+      $("packetFeedSummary").textContent = error.message;
+    } finally {
+      sensorFeedBusy = false;
+    }
   }
   async function applySelectedInterface() {
     const sensor = selectedSensor();
@@ -778,7 +967,17 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     if (seconds > 0) timer = setInterval(refresh,seconds * 1000);
   }
   $("refresh").addEventListener("click",refresh);
-  $("sensorSelect").addEventListener("change",renderSelectedSensor);
+  $("sensorSelect").addEventListener("change",() => {
+    renderSelectedSensor();
+    renderLivePacketMonitor();
+  });
+  $("packetSearch").addEventListener("input",renderLivePacketMonitor);
+  $("packetProtocolFilter").addEventListener("change",renderLivePacketMonitor);
+  $("clearPacketFilters").addEventListener("click",() => {
+    $("packetSearch").value = "";
+    $("packetProtocolFilter").value = "all";
+    renderLivePacketMonitor();
+  });
   $("interfaceSelect").addEventListener("change",applySelectedInterface);
   $("applyInterface").addEventListener("click",applySelectedInterface);
   $("logoutButton").addEventListener("click",async () => {
@@ -794,7 +993,7 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
   $("autoRefresh").addEventListener("change",configureTimer);
   $("closeDetail").addEventListener("click",() => $("detailDialog").close());
   if ("IntersectionObserver" in window) {
-    const sections = ["overview","alerts","detections","traffic","hunt","actions"].map(id => $(id)).filter(Boolean);
+    const sections = ["overview","liveMonitor","alerts","detections","traffic","hunt","actions"].map(id => $(id)).filter(Boolean);
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) if (entry.isIntersecting) {
         document.querySelectorAll(".side-nav a").forEach(link => link.classList.toggle("active",link.getAttribute("href") === "#" + entry.target.id));
@@ -803,6 +1002,8 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     sections.forEach(section => observer.observe(section));
   }
   refresh();
+  refreshLiveSensorTelemetry();
+  sensorFeedTimer = setInterval(refreshLiveSensorTelemetry,2000);
   configureTimer();
 })();
 </script>
