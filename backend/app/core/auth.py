@@ -46,7 +46,7 @@ def verify_session_token(token: str, settings: Settings, now: int | None = None)
         username, expires, nonce = _b64decode(encoded).decode("utf-8").split("|", 2)
         current = int(time.time()) if now is None else int(now)
         return (
-            hmac.compare_digest(username, settings.admin_username)
+            hmac.compare_digest(username.encode("utf-8"), settings.admin_username.encode("utf-8"))
             and bool(nonce)
             and int(expires) > current
         )
