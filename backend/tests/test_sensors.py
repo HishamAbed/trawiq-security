@@ -1,8 +1,11 @@
 """Tests for sensor heartbeats and remote adapter selection."""
 
+from datetime import timedelta
+
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.db.base import utc_now
 from app.db.models.sensor import Sensor
 
 
@@ -114,3 +117,49 @@ def test_sensor_registry_requires_an_operator_session(
 ) -> None:
     response = anonymous_client.get("/api/v1/sensors")
     assert response.status_code == 401
+
+
+
+def test_sensor_applies_requested_interface_on_next_heartbeat(
+    client: TestClient,
+) -> None:
+    payload = _heartbeat_payload()
+    initial = client.post("/api/v1/sensors/heartbeat", json=payload)
+    assert initial.status_code == 200
+
+    requested = client.patch(
+        "/api/v1/sensors/sensor-test-001/interface",
+        json={"interface_name": "Ethernet"},
+    )
+    assert requested.status_code == 200
+    assert requested.json()["active_interface"] == "Wi-Fi"
+    assert requested.json()["requested_interface"] == "Ethernet"
+
+    # The next agent heartbeat confirms that it switched the capture adapter.
+    payload["active_interface"] = "Ethernet"
+    acknowledged = client.post("/api/v1/sensors/heartbeat", json=payload)
+    assert acknowledged.status_code == 200
+    assert acknowledged.json()["active_interface"] == "Ethernet"
+    assert acknowledged.json()["requested_interface"] == "Ethernet"
+
+
+def test_offline_sensor_cannot_receive_interface_change_request(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    registered = client.post(
+        "/api/v1/sensors/heartbeat", json=_heartbeat_payload()
+    )
+    assert registered.status_code == 200
+
+    sensor = db_session.get(Sensor, "sensor-test-001")
+    assert sensor is not None
+    sensor.last_seen = utc_now() - timedelta(seconds=31)
+    db_session.commit()
+
+    response = client.patch(
+        "/api/v1/sensors/sensor-test-001/interface",
+        json={"interface_name": "Ethernet"},
+    )
+    assert response.status_code == 409
+    assert "offline" in response.json()["detail"].lower()
