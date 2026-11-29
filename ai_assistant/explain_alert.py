@@ -118,7 +118,8 @@ def explain_alert(alert: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(alert, Mapping):
         raise TypeError("alert must be a mapping/dictionary")
 
-    rule_id = str(alert.get("type") or alert.get("rule_id") or "UNKNOWN").upper()
+    rule_id = str(alert.get("type") or alert.get("rule_id") or alert.get("attack_type") or "UNKNOWN").upper()
+    rule_id = {"TCP_SYN_FLOOD": "SYN_FLOOD"}.get(rule_id, rule_id)
     severity = str(alert.get("severity") or "UNKNOWN").upper()
     protocol = str(alert.get("protocol") or "UNKNOWN").upper()
 
@@ -154,7 +155,8 @@ def explain_alert(alert: Mapping[str, Any]) -> dict[str, Any]:
         "source": alert.get("source", alert.get("src_ip")),
         "destination": alert.get("destination", alert.get("dst_ip")),
         "timestamp": alert.get("timestamp"),
-        "evidence": alert.get("evidence") or {},
+        "evidence": alert.get("evidence") or alert.get("evidence_summary") or {},
+        "existing_recommended_action": alert.get("recommended_action"),
         "knowledge_source": knowledge_source,
         "is_attack_confirmed": False,
         "disclaimer": (
