@@ -28,6 +28,18 @@ jobs:
           pip install pytest
       - name: Compile Python modules
         run: python -m compileall -q .
+      - name: Validate dashboard JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          source = Path("dashboard/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", source, flags=re.DOTALL)
+          if len(scripts) != 1:
+              raise SystemExit(f"Expected one inline dashboard script, found {len(scripts)}")
+          Path("/tmp/trawiq-dashboard.js").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/trawiq-dashboard.js
       - name: Run project tests
         run: python -m pytest -q tests
 
