@@ -8,7 +8,7 @@
 
 TRAWIQ Security is a cybersecurity project designed to monitor, analyze, and detect suspicious network activities.
 
-The project aims to help security analysts identify potential network threats, analyze network traffic, extract meaningful traffic features, and support security investigations through detection techniques and intelligent analysis.
+The project aims to help security analysts identify potential network threats, analyze network traffic, extract meaningful traffic features, and support security investigations through detection techniques, Machine Learning, and intelligent analysis.
 
 ---
 
@@ -20,8 +20,9 @@ The project aims to help security analysts identify potential network threats, a
 - Rule-based intrusion detection.
 - Machine Learning-based attack classification.
 - Behavioral analysis and threat correlation.
-- Security alert generation.
+- Security alert generation and management.
 - AI-assisted security investigation and reporting.
+- Centralized security monitoring through a web dashboard.
 
 ---
 
@@ -31,10 +32,11 @@ The project aims to help security analysts identify potential network threats, a
 - **Scapy** – Packet capture and network analysis.
 - **Pandas** – Data processing and analysis.
 - **NumPy** – Numerical operations.
-- **Scikit-learn** – Machine Learning (planned for a later development phase).
-- **FastAPI** – Backend API (planned).
-- **React** – Dashboard interface (planned).
-- **PostgreSQL** – Database (planned).
+- **Scikit-learn** – Machine Learning.
+- **Joblib** – Saving and loading trained ML models.
+- **FastAPI / Backend Technologies** – Backend services (according to the backend implementation).
+- **React / Frontend Technologies** – Dashboard interface (according to the frontend implementation).
+- **PostgreSQL** – Database technology, subject to the final backend configuration.
 
 ---
 
@@ -50,7 +52,7 @@ This function is responsible for capturing and analyzing network traffic.
 
 - Reading PCAP files.
 - Live network traffic capture.
-- Automatic network interface selection.
+- Automatic network interface discovery and selection.
 - IPv4 and IPv6 packet identification.
 - TCP, UDP, ICMP, ICMPv6, and ARP classification.
 - Source and destination IP extraction.
@@ -91,6 +93,7 @@ Implemented operations:
 - Duplicate records analysis.
 - Conflicting label investigation.
 - Dataset preparation and training data shuffling.
+- ML-ready dataset generation.
 
 ### Dataset Processing Results
 
@@ -151,176 +154,67 @@ Forward and backward packet totals were verified:
 
 `data/processed/flows/live_capture_flows.csv`
 
-**Technical Note:** The current custom flow extractor provides 37 output columns. Its feature definitions are not identical to CICFlowMeter or the original CIC-IDS2017 feature schema. Additional validation is required before using live flow features in a production detection pipeline.
+**Technical Note:** The custom live flow extractor currently provides 37 output columns. Its feature definitions are not identical to CICFlowMeter or the original CIC-IDS2017 feature schema. The ML V4 model uses a separate 69-feature schema. Semantic compatibility between live features and the model input requires further validation before production integration.
 
 ---
 
-# Project Structure
+## Function 3: Detection Rules & Security Research
 
-```text
-TRAWIQ-Security/
-│
-├── data/
-│   ├── raw/
-│   └── processed/
-│       ├── cleaned/
-│       ├── analysis/
-│       ├── prepared/
-│       ├── ml_ready/
-│       ├── splits/
-│       ├── shuffled/
-│       └── flows/
-│
-├── capture/
-│   ├── packet_capture.py
-│   └── generate_sample.py
-│
-├── preprocessing/
-│   ├── inspect_dataset.py
-│   ├── data_cleaning.py
-│   ├── validate_cleaned_data.py
-│   ├── feature_analysis.py
-│   ├── prepare_features.py
-│   ├── analyze_class_balance.py
-│   ├── analyze_source_distribution.py
-│   ├── analyze_duplicates.py
-│   ├── inspect_conflicting_labels.py
-│   ├── verify_conflicting_labels.py
-│   ├── create_ml_dataset.py
-│   ├── analyze_ml_class_balance.py
-│   ├── shuffle_training_data.py
-│   └── feature_extraction.py
-│
-├── detection/
-│   ├── tcp_analyzer.py
-│   ├── udp_analyzer.py
-│   ├── icmp_analyzer.py
-│   ├── arp_analyzer.py
-│   ├── dns_analyzer.py
-│   ├── rules.py
-│   ├── alert_manager.py
-│   └── detector.py
-├── ml_models/
-├── ai_assistant/
-├── backend/
-├── dashboard/
-├── tests/
-│
-├── main.py
-├── requirements.txt
-├── .gitignore
-└── README.md
-```
+**Status: Core Protocol Analyzers and Tests Implemented**
 
----
+This function is responsible for analyzing network traffic and identifying suspicious activities using protocol-based detection rules.
 
-# Installation & Setup
+The detection layer analyzes PCAP files directly and does not duplicate packet capture or bidirectional flow feature extraction.
 
-### 1. Clone the Repository
+### Implemented Detection Modules
 
-```bash
-git clone YOUR_REPOSITORY_URL
-cd TRAWIQ-Security
-```
+**TCP Analysis**
+- TCP session and connection analysis.
+- TCP handshake validation.
+- SYN flood detection indicators.
+- TCP flag anomaly indicators.
+- Retransmission deduplication.
 
-### 2. Create a Virtual Environment
+**UDP Analysis**
+- UDP packet-rate analysis.
+- UDP flood indicators.
+- Distributed destination-rate indicators.
+- UDP destination-port scan indicators.
 
-```bash
-python -m venv .venv
-```
+**ICMP / ICMPv6 Analysis**
+- Echo-request flood indicators.
+- Ping-sweep indicators.
+- ICMPv6 Neighbor Discovery statistics.
 
-### 3. Activate the Environment
+**ARP Analysis**
+- IP-to-MAC conflict indicators.
+- ARP scanning indicators.
+- Gratuitous ARP burst detection.
 
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
+**DNS Analysis**
+- DNS query and response statistics.
+- Query-rate and NXDOMAIN burst indicators.
+- Long and high-entropy query-name indicators for possible DNS tunneling.
 
-### 4. Install Dependencies
+### Alert Management
 
-```bash
-pip install -r requirements.txt
-```
+- Normalized alert structure.
+- Severity classification.
+- Time-bucket alert deduplication.
+- Alert summaries.
+- Optional JSON export.
 
----
+### Integrated Detection Engine
 
-# Running the Project
+The integrated detection engine runs protocol analyzers against a PCAP file and combines the resulting alerts.
 
-### Live Packet Capture
-
-```powershell
-python .\capture\packet_capture.py --live --duration 30
-```
-
-### Flow Feature Extraction
-
-```powershell
-python -m preprocessing.feature_extraction
-```
-
-The flow extraction module searches for PCAP files inside `data/raw/` and saves processed flow CSV files inside `data/processed/flows/`.
-
----
-
-# Function 3: Detection Rules & Security Research
-
-**Status: Core protocol analyzers and initial unit tests implemented; validation on additional real-world PCAP files is still required.**
-
-The detection layer analyzes the captured PCAP directly and does not duplicate Function 2 flow feature extraction.
-
-### Implemented protocol analysis
-
-- **TCP:** Flow/session tracking, handshake validation, SYN flood detection, retransmission de-duplication, and TCP flag anomaly indicators.
-- **UDP:** Packet-rate analysis, UDP flood indicators, distributed destination-rate indicators, and UDP destination-port scan indicators.
-- **ICMP / ICMPv6:** Echo-request flood indicators, ping-sweep indicators, and ICMPv6 Neighbor Discovery message statistics.
-- **ARP:** IP-to-MAC conflict indicators, ARP scan indicators, and gratuitous ARP burst indicators.
-- **DNS:** Query/response statistics, query-rate and NXDOMAIN burst indicators, and conservative long/high-entropy query-name indicators for possible DNS tunneling.
-- **Alert management:** Normalized alert schema, severity summaries, time-bucket de-duplication, and optional JSON export.
-- **Integrated engine:** Runs the protocol analyzers against one PCAP and combines their alerts. DNS is an application-layer view of TCP/UDP traffic and is not counted again in the network packet total.
-
-### Run the integrated detection engine
+Run the detection engine:
 
 ```powershell
 python -m detection.detector --pcap data/processed/live_capture.pcap
 ```
 
-Optionally export normalized alerts:
+Export alerts as JSON:
 
 ```powershell
-python -m detection.detector --pcap data/processed/live_capture.pcap --alerts-json data/processed/detection_alerts.json
-```
-
-### Run the detection tests
-
-```powershell
-python -m unittest tests.test_tcp_syn_flood -v
-```
-
-Detection thresholds are centralized in `detection/rules.py` and can be tuned for the monitored environment. A rule alert is an indicator for investigation, not by itself proof that an attack occurred.
-
----
-
-# Development Roadmap
-## Development Roadmap
-
-| Function | Description | Status |
-|---|---|---|
-| Function 1 | Packet Capture & Network Analysis | Completed |
-| Function 2 | Data Preprocessing & Feature Extraction | Completed |
-| Function 3 | Detection Rules & Security Research | Completed |
-| Function 4 | Machine Learning | Deferred |
-| Function 5 | AI Security Assistant | Planned |
-| Function 6 | Backend & Dashboard | Planned |
-
----
-
-## Current Project Status
-
-TRAWIQ Security is currently under development.
-
-Functions 1 and 2 have reached their current implementation and testing milestones. Function 3 now has core protocol analyzers and initial unit tests; further validation on representative traffic and integration will be performed before treating the detection layer as production-ready.
-
-**Project Name:** TRAWIQ Security
-
-**Team Leader:** Engineer Hisham Abed
-
-**Slogan:** Think Beyond Traffic.
+python -m detection.detector --pcap data/processed/live

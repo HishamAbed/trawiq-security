@@ -1,0 +1,263 @@
+{
+  "model": "TRAWIQ Security V3",
+  "selection_metric": "validation_macro_f1",
+  "selected_candidate": {
+    "name": "balanced_cap25",
+    "weight_mode": "balanced",
+    "weight_cap": 25.0,
+    "alpha": 0.0001
+  },
+  "selected_validation_macro_f1": 0.21403993533290117,
+  "candidate_results": [
+    {
+      "candidate": "sqrt_cap10",
+      "accuracy": 0.8757403784008712,
+      "macro_f1": 0.20190237519576787,
+      "weighted_f1": 0.8368779043616135,
+      "macro_attack_recall": 0.14760208630329233,
+      "benign_false_positive_rate": 0.018405987905369972,
+      "validation_rows": 338847,
+      "classification_report": {
+        "BENIGN": {
+          "precision": 0.912775114069608,
+          "recall": 0.98159401209463,
+          "f1-score": 0.9459345319609489,
+          "support": 272683.0
+        },
+        "Bot": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 236.0
+        },
+        "DDoS": {
+          "precision": 0.4626444882999718,
+          "recall": 0.6408904510837727,
+          "f1-score": 0.5373720835038887,
+          "support": 15363.0
+        },
+        "DoS GoldenEye": {
+          "precision": 0.9603399433427762,
+          "recall": 0.2744939271255061,
+          "f1-score": 0.4269521410579345,
+          "support": 1235.0
+        },
+        "DoS Hulk": {
+          "precision": 0.5714285714285714,
+          "recall": 0.00014759058372075862,
+          "f1-score": 0.000295104946696669,
+          "support": 27102.0
+        },
+        "DoS Slowhttptest": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 660.0
+        },
+        "DoS slowloris": {
+          "precision": 0.46443514644351463,
+          "recall": 0.15971223021582734,
+          "f1-score": 0.23768736616702354,
+          "support": 695.0
+        },
+        "FTP-Patator": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 953.0
+        },
+        "Heartbleed": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 1.0
+        },
+        "Infiltration": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 4.0
+        },
+        "PortScan": {
+          "precision": 0.7917193692554179,
+          "recall": 0.9911850092372658,
+          "f1-score": 0.8802944003000258,
+          "support": 18945.0
+        },
+        "SSH-Patator": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 708.0
+        },
+        "Web Attack - Brute Force": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 181.0
+        },
+        "Web Attack - SQL Injection": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 3.0
+        },
+        "Web Attack - XSS": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 78.0
+        },
+        "accuracy": 0.8757403784008712,
+        "macro avg": {
+          "precision": 0.2775561755226573,
+          "recall": 0.20320154802271484,
+          "f1-score": 0.20190237519576787,
+          "support": 338847.0
+        },
+        "weighted avg": {
+          "precision": 0.8499430319695999,
+          "recall": 0.8757403784008712,
+          "f1-score": 0.8368779043616135,
+          "support": 338847.0
+        }
+      }
+    },
+    {
+      "candidate": "balanced_cap25",
+      "accuracy": 0.874769438714228,
+      "macro_f1": 0.21403993533290117,
+      "weighted_f1": 0.8355868990481716,
+      "macro_attack_recall": 0.16109645421823557,
+      "benign_false_positive_rate": 0.019051426014823073,
+      "validation_rows": 338847,
+      "classification_report": {
+        "BENIGN": {
+          "precision": 0.9124518596091461,
+          "recall": 0.9809485739851769,
+          "f1-score": 0.9454612290486997,
+          "support": 272683.0
+        },
+        "Bot": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 236.0
+        },
+        "DDoS": {
+          "precision": 0.46118208619963497,
+          "recall": 0.6414762741652021,
+          "f1-score": 0.5365893498856583,
+          "support": 15363.0
+        },
+        "DoS GoldenEye": {
+          "precision": 0.4460431654676259,
+          "recall": 0.05020242914979757,
+          "f1-score": 0.09024745269286755,
+          "support": 1235.0
+        },
+        "DoS Hulk": {
+          "precision": 0.07042253521126761,
+          "recall": 0.00018448822965094828,
+          "f1-score": 0.00036801236521547123,
+          "support": 27102.0
+        },
+        "DoS Slowhttptest": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 660.0
+        },
+        "DoS slowloris": {
+          "precision": 0.6239554317548747,
+          "recall": 0.32230215827338127,
+          "f1-score": 0.4250474383301708,
+          "support": 695.0
+        },
+        "FTP-Patator": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 953.0
+        },
+        "Heartbleed": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 1.0
+        },
+        "Infiltration": {
+          "precision": 0.5,
+          "recall": 0.25,
+          "f1-score": 0.3333333333333333,
+          "support": 4.0
+        },
+        "PortScan": {
+          "precision": 0.7905194914540709,
+          "recall": 0.9911850092372658,
+          "f1-score": 0.8795522143375724,
+          "support": 18945.0
+        },
+        "SSH-Patator": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 708.0
+        },
+        "Web Attack - Brute Force": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 181.0
+        },
+        "Web Attack - SQL Injection": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 3.0
+        },
+        "Web Attack - XSS": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 78.0
+        },
+        "accuracy": 0.874769438714228,
+        "macro avg": {
+          "precision": 0.2536383046464413,
+          "recall": 0.21575326220269833,
+          "f1-score": 0.21403993533290117,
+          "support": 338847.0
+        },
+        "weighted avg": {
+          "precision": 0.8079361672772699,
+          "recall": 0.874769438714228,
+          "f1-score": 0.8355868990481716,
+          "support": 338847.0
+        }
+      }
+    }
+  ],
+  "training_rows_total": 1920131,
+  "validation_rows": 338847,
+  "classes": [
+    "BENIGN",
+    "Bot",
+    "DDoS",
+    "DoS GoldenEye",
+    "DoS Hulk",
+    "DoS Slowhttptest",
+    "DoS slowloris",
+    "FTP-Patator",
+    "Heartbleed",
+    "Infiltration",
+    "PortScan",
+    "SSH-Patator",
+    "Web Attack - Brute Force",
+    "Web Attack - SQL Injection",
+    "Web Attack - XSS"
+  ],
+  "feature_count": 69,
+  "test_set_used_for_training_or_selection": false,
+  "note": "Validation results are not final test results. Evaluate the selected V3 model on the untouched test split only after selection."
+}
