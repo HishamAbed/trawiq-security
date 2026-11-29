@@ -321,6 +321,7 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
   let currentActivity = {total_flows:0,total_detections:0,recent_flows:[],recent_detections:[]};
   let currentAlerts = [];
   let currentSensors = [];
+  let currentInterfaceSensorId = null;
   const baseUrl = () => "";
   const safe = (value) => value === null || value === undefined || value === "" ? "—" : String(value);
   const dateText = (value) => {
@@ -370,8 +371,10 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
   function renderSelectedSensor() {
     const sensor = selectedSensor();
     const select = $("interfaceSelect");
+    const previousInterface = sensor && currentInterfaceSensorId === sensor.sensor_id ? select.value : "";
     select.replaceChildren();
     if (!sensor) {
+      currentInterfaceSensorId = null;
       const option = document.createElement("option");
       option.value = ""; option.textContent = "No sensor has checked in"; select.append(option);
       $("sensorSummaryText").textContent = "NO SENSOR REGISTERED";
@@ -398,12 +401,15 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     if (!interfaces.length) {
       const option = document.createElement("option");
       option.value = ""; option.textContent = "No interfaces reported"; select.append(option);
+    } else if (interfaces.some(iface => iface.name === previousInterface && iface.can_capture !== false)) {
+      select.value = previousInterface;
     } else if (interfaces.some(iface => iface.name === requested && iface.can_capture !== false)) {
       select.value = requested;
     } else {
       const firstAvailable = interfaces.find(iface => iface.can_capture !== false);
       if (firstAvailable) select.value = firstAvailable.name;
     }
+    currentInterfaceSensorId = sensor.sensor_id;
 
     const lastSeen = sensor.last_seen ? new Date(sensor.last_seen) : null;
     const online = lastSeen && !Number.isNaN(lastSeen.getTime()) && Date.now() - lastSeen.getTime() < 20000;
