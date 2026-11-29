@@ -1,0 +1,122 @@
+
+"""TRAWIQ Security - Live Network Packet Capture."""
+
+from scapy.all import conf, sniff
+
+
+class LiveCapture:
+    """Discover, select, and capture packets from network interfaces."""
+
+    def __init__(self):
+        self.interfaces = list(conf.ifaces.values())
+        self.packet_count = 0
+
+    def get_interfaces(self):
+        results = []
+
+        for index, interface in enumerate(self.interfaces, start=1):
+            results.append({
+                "number": index,
+                "name": interface.name,
+                "description": interface.description,
+                "ip": getattr(interface, "ip", None),
+                "mac": getattr(interface, "mac", None),
+            })
+
+        return results
+
+    def display_interfaces(self):
+        interfaces = self.get_interfaces()
+
+        print("=" * 75)
+        print("TRAWIQ SECURITY - NETWORK INTERFACES")
+        print("=" * 75)
+
+        for item in interfaces:
+            print(f"\n[{item['number']}] {item['name']}")
+            print(f"    Description: {item['description']}")
+            print(f"    IPv4: {item['ip'] or 'Not available'}")
+            print(f"    MAC: {item['mac'] or 'Not available'}")
+
+        print("\n" + "=" * 75)
+
+    def select_interface(self, number):
+        interfaces = self.get_interfaces()
+
+        if not isinstance(number, int):
+            raise TypeError("Interface number must be an integer.")
+
+        if number < 1 or number > len(interfaces):
+            raise ValueError("Invalid interface number.")
+
+        selected = interfaces[number - 1]
+
+        for interface in self.interfaces:
+            if interface.name == selected["name"]:
+                return interface
+
+        raise RuntimeError("Selected interface is no longer available.")
+
+    def process_packet(self, packet):
+        """Display each captured packet."""
+
+        self.packet_count += 1
+
+        print(
+            f"[PACKET {self.packet_count}] "
+            f"{packet.summary()}"
+        )
+
+    def start_capture(self, interface_number):
+        """Start continuous live packet capture."""
+
+        selected = self.select_interface(interface_number)
+
+        self.packet_count = 0
+
+        print("\n" + "=" * 75)
+        print("TRAWIQ SECURITY - LIVE PACKET CAPTURE")
+        print("=" * 75)
+        print("Selected interface:", selected.name)
+        print("Description:", selected.description)
+        print("Capture status: RUNNING")
+        print("Press CTRL+C to stop capture.")
+        print("-" * 75)
+
+        try:
+            sniff(
+                iface=selected,
+                prn=self.process_packet,
+                store=False,
+            )
+
+        except KeyboardInterrupt:
+            print("\n\nCapture stopped by user.")
+
+        finally:
+            print("Total captured packets:", self.packet_count)
+            print("Capture finished.")
+
+
+def main():
+    capture = LiveCapture()
+
+    capture.display_interfaces()
+
+    try:
+        choice = int(input("\nSelect interface number: "))
+        capture.start_capture(choice)
+
+    except ValueError as error:
+        print("Invalid selection:", error)
+
+    except Exception as error:
+        print("\nCapture error:", error)
+        print(
+            "If this is a permission error, "
+            "try running PowerShell as Administrator."
+        )
+
+
+if __name__ == "__main__":
+    main()
