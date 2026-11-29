@@ -96,3 +96,53 @@ def test_client_rejects_invalid_backend_url():
         assert "http://" in str(error)
     else:
         raise AssertionError("Expected invalid backend URL to be rejected")
+
+
+def test_sensor_heartbeat_sends_capture_counters_and_real_packet_headers(monkeypatch):
+    client = BackendIngestClient(
+        "http://127.0.0.1:8000",
+        api_key="test-ingest-key-0123456789",
+    )
+    captured = {}
+
+    def fake_post(path, payload):
+        captured["path"] = path
+        captured["payload"] = payload
+        return {"requested_interface": "Wi-Fi"}
+
+    monkeypatch.setattr(client, "_post", fake_post)
+    telemetry = {
+        "capture_state": "capturing",
+        "packet_count": 12,
+        "byte_count": 1024,
+        "packets_per_second": 6.0,
+        "bytes_per_second": 512.0,
+        "last_packet_at": "2026-11-29T18:00:00Z",
+        "recent_packets": [
+            {
+                "timestamp": "2026-11-29T18:00:00Z",
+                "interface_name": "Wi-Fi",
+                "direction": "OUTBOUND",
+                "src_ip": "192.168.1.20",
+                "dst_ip": "1.1.1.1",
+                "src_port": 51515,
+                "dst_port": 443,
+                "protocol": "TCP",
+                "length": 74,
+            }
+        ],
+    }
+
+    result = client.send_sensor_heartbeat(
+        [{"name": "Wi-Fi", "can_capture": True}],
+        "Wi-Fi",
+        telemetry=telemetry,
+    )
+
+    assert result["requested_interface"] == "Wi-Fi"
+    assert captured["path"] == "/api/v1/sensors/heartbeat"
+    sent = captured["payload"]
+    assert sent["capture_state"] == "capturing"
+    assert sent["packet_count"] == 12
+    assert sent["packets_per_second"] == 6.0
+    assert sent["recent_packets"][0]["dst_ip"] == "1.1.1.1"
