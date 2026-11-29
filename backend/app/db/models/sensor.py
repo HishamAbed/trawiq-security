@@ -1,16 +1,16 @@
-"""Persistent registry for remote TRAWIQ sensor agents."""
+"""Persistent registry and live packet telemetry for TRAWIQ sensor agents."""
 
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, JSON, String
+from sqlalchemy import DateTime, Float, Integer, JSON, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, utc_now
 
 
 class Sensor(Base):
-    """Latest heartbeat and interface-selection state for one sensor agent."""
+    """Latest heartbeat, adapter-selection state, and capture metrics."""
 
     __tablename__ = "sensors"
 
@@ -25,10 +25,22 @@ class Sensor(Base):
     last_seen: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now, index=True
     )
+    capture_state: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="starting"
+    )
+    packet_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    byte_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    packets_per_second: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    bytes_per_second: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    last_packet_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    recent_packets: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, nullable=False, default=list
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
-
