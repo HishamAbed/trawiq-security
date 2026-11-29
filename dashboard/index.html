@@ -221,7 +221,7 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     <div class="metric"><div class="metric-label">OPEN ALERTS</div><div class="metric-value" id="newAlerts">—</div><div class="metric-foot">Require analyst attention</div></div>
     <div class="metric"><div class="metric-label">NETWORK FLOWS</div><div class="metric-value" id="totalFlows">—</div><div class="metric-foot">Persisted flow records</div></div>
     <div class="metric"><div class="metric-label">OBSERVED IPs</div><div class="metric-value" id="uniqueIps">—</div><div class="metric-foot">Unique endpoints in recent flows</div></div>
-    <div class="metric"><div class="metric-label">ML PREDICTIONS</div><div class="metric-value" id="mlPredictions">—</div><div class="metric-foot">Events sourced from ML V4</div></div>
+    <div class="metric"><div class="metric-label">ML PREDICTIONS</div><div class="metric-value" id="mlPredictions">—</div><div class="metric-foot">ML events in the latest activity window</div></div>
     <div class="metric"><div class="metric-label">ALERTS · LAST 24H</div><div class="metric-value" id="alerts24h">—</div><div class="metric-foot">Newly recorded in 24 hours</div></div>
   </section>
 
@@ -437,7 +437,7 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     );
     $("alertTotalLabel").textContent = Number(payload.total || 0).toLocaleString() + " total · " + visible.length + " shown";
     const body = $("alertsBody");
-    if (!visible.length) { emptyRow(body,9,"No alerts match the selected filters."); return; }
+    if (!visible.length) { emptyRow(body,9,"No alerts match the selected filters."); renderActions(); renderHunt(); return; }
     body.replaceChildren();
     for (const alert of visible) {
       const row = body.insertRow();
