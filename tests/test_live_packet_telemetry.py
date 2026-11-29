@@ -3,7 +3,8 @@
 from types import SimpleNamespace
 
 from scapy.layers.inet import IP, TCP
-from scapy.layers.l2 import Ether, ARP, Raw
+from scapy.layers.l2 import Ether, ARP
+from scapy.packet import Raw
 
 from detection.live_packet_telemetry import summarize_packet
 
