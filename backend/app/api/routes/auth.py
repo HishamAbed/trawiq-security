@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from fastapi import APIRouter, HTTPException, Request, Response, status
 
 from app.core.auth import SESSION_COOKIE_NAME, create_session_token
-from app.core.config import get_settings
+from app.core.config import Settings
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -23,7 +23,7 @@ class LoginResponse(BaseModel):
 @router.post("/login", response_model=LoginResponse)
 def login(payload: LoginRequest, request: Request, response: Response) -> LoginResponse:
     """Authenticate the configured SOC operator and issue a secure session cookie."""
-    settings = get_settings()
+    settings: Settings = request.app.state.settings
     if not settings.admin_username or not settings.admin_password or not settings.session_secret:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -51,16 +51,16 @@ def login(payload: LoginRequest, request: Request, response: Response) -> LoginR
 
 
 @router.get("/me")
-def current_user():
+def current_user(request: Request):
     """Return the authenticated operator identity."""
-    settings = get_settings()
+    settings: Settings = request.app.state.settings
     return {"authenticated": True, "username": settings.admin_username}
 
 
 @router.post("/logout")
-def logout(response: Response):
+def logout(request: Request, response: Response):
     """Clear the browser session cookie."""
-    settings = get_settings()
+    settings: Settings = request.app.state.settings
     response.delete_cookie(
         key=SESSION_COOKIE_NAME,
         path="/",
