@@ -70,6 +70,16 @@ def test_benign_prediction_is_explicitly_non_attack():
     assert event["classification_result"] == "benign"
 
 
+def test_client_requires_sensor_api_key_for_valid_backend_url(monkeypatch):
+    monkeypatch.delenv("TRAWIQ_INGEST_API_KEY", raising=False)
+    try:
+        BackendIngestClient("http://127.0.0.1:8000")
+    except ValueError as error:
+        assert "TRAWIQ_INGEST_API_KEY" in str(error)
+    else:
+        raise AssertionError("Expected missing sensor API key to be rejected")
+
+
 def test_client_rejects_invalid_backend_url():
     try:
         BackendIngestClient("localhost:8000")
