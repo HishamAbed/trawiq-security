@@ -189,6 +189,31 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
 .sensor-apply{width:100%}
 .sensor-picker[open] .sensor-summary{border-color:#4b8096}
 @media(max-width:700px){.sensor-picker{order:-1}.sensor-summary{max-width:100%}.sensor-popover{left:0;right:auto}}
+/* Live packet monitor — values are supplied by the running Scapy sensor. */
+.packet-live-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.packet-live-dot{width:9px;height:9px;border-radius:50%;background:var(--amber);box-shadow:0 0 12px currentColor}
+.packet-live-dot.on{background:var(--green);animation:packet-live-pulse 1.5s ease-in-out infinite}
+@keyframes packet-live-pulse{50%{opacity:.35;box-shadow:0 0 3px currentColor}}
+.packet-state-text{font-size:10px;font-weight:900;letter-spacing:.1em;color:var(--amber)}
+.packet-state-text.on{color:var(--green)}
+.packet-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0}
+.packet-metric{background:#091725;border:1px solid #20364b;border-radius:11px;padding:12px;min-width:0}
+.packet-metric span{display:block;font-size:9px;letter-spacing:.09em;color:var(--muted);font-weight:800}
+.packet-metric strong{display:block;font-size:21px;line-height:1.25;margin-top:6px;overflow-wrap:anywhere}
+.packet-metric small{font-size:9px;color:var(--muted)}
+.packet-monitor-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:10px;margin:7px 0 12px}
+.packet-feed-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.packet-feed-tools input{flex:1;min-width:190px}
+.packet-feed-tools select{min-width:130px}
+.packet-feed-table table{min-width:940px}
+.packet-feed-table td{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10px}
+.packet-direction{font-size:9px;font-weight:900;letter-spacing:.04em}
+.packet-direction.out{color:#74e6b4}.packet-direction.in{color:#82c4ff}.packet-direction.other{color:#b4a4da}
+.packet-empty{padding:28px 15px;text-align:center;color:var(--muted);font-size:11px;line-height:1.8}
+.packet-feed-note{color:var(--muted);font-size:9px;line-height:1.6;margin-top:10px}
+@media(max-width:1100px){.packet-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.packet-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.packet-metric strong{font-size:18px}}
+
 
 </style>
 <body>
@@ -204,7 +229,8 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
   <nav class="side-nav">
     <a href="#alerts"><span class="nav-icon">⚑</span> Alerts</a>
     <a href="#detections"><span class="nav-icon">✳</span> Detections</a>
-    <a href="#traffic"><span class="nav-icon">⇄</span> Live Traffic</a>
+    <a href="#liveMonitor"><span class="nav-icon">⌁</span> Live Packets</a>
+    <a href="#traffic"><span class="nav-icon">⇄</span> Live Flows</a>
     <a href="#hunt"><span class="nav-icon">⌕</span> Threat Hunt</a>
   </nav>
   <div class="side-label">RESPOND</div>
@@ -251,6 +277,50 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     <div class="metric"><div class="metric-label">OBSERVED IPs</div><div class="metric-value" id="uniqueIps">—</div><div class="metric-foot">Unique endpoints in recent flows</div></div>
     <div class="metric"><div class="metric-label">ML PREDICTIONS</div><div class="metric-value" id="mlPredictions">—</div><div class="metric-foot">ML events in the latest activity window</div></div>
     <div class="metric"><div class="metric-label">ALERTS · LAST 24H</div><div class="metric-value" id="alerts24h">—</div><div class="metric-foot">Newly recorded in 24 hours</div></div>
+  </section>
+
+  <section class="panel section" id="liveMonitor">
+    <div class="panel-head section-title">
+      <div>
+        <h2>LIVE WI-FI / NETWORK PACKET MONITOR</h2>
+        <div class="sub">Actual packet headers captured by the selected sensor. New observations appear automatically.</div>
+      </div>
+      <div class="packet-live-head">
+        <i class="packet-live-dot" id="packetLiveDot"></i>
+        <span class="packet-state-text" id="packetCaptureState">SENSOR NOT CONNECTED</span>
+        <span class="capture-tag" id="packetInterfaceTag">INTERFACE: —</span>
+      </div>
+    </div>
+    <div class="packet-metrics">
+      <div class="packet-metric"><span>PACKETS CAPTURED THIS SESSION</span><strong id="packetTotalCount">—</strong><small>Real packets received by Scapy</small></div>
+      <div class="packet-metric"><span>PACKETS / SECOND</span><strong id="packetRate">—</strong><small>Average since last heartbeat</small></div>
+      <div class="packet-metric"><span>DATA CAPTURED</span><strong id="packetBytes">—</strong><small>Total captured bytes this session</small></div>
+      <div class="packet-metric"><span>DATA / SECOND</span><strong id="packetByteRate">—</strong><small>Average bytes per second</small></div>
+      <div class="packet-metric"><span>LAST PACKET</span><strong id="packetLastSeen">—</strong><small id="packetLastSeenAge">Waiting for first packet</small></div>
+    </div>
+    <div class="packet-monitor-meta">
+      <span id="packetFeedSummary">Waiting for a live sensor heartbeat…</span>
+      <span id="packetFeedUpdated">Live feed refreshes every 2 seconds</span>
+    </div>
+    <div class="packet-feed-tools">
+      <input id="packetSearch" type="search" placeholder="Filter by IP address, port or interface…" autocomplete="off">
+      <select id="packetProtocolFilter">
+        <option value="all">All protocols</option>
+        <option value="TCP">TCP</option>
+        <option value="UDP">UDP</option>
+        <option value="ICMP">ICMP</option>
+        <option value="ICMPv6">ICMPv6</option>
+        <option value="ARP">ARP</option>
+      </select>
+      <button class="small ghost" id="clearPacketFilters" type="button">Clear filters</button>
+    </div>
+    <div class="table-wrap packet-feed-table">
+      <table>
+        <thead><tr><th>Observed at</th><th>Direction</th><th>Source IP : Port</th><th>Destination IP : Port</th><th>Protocol</th><th>Size</th><th>Interface</th></tr></thead>
+        <tbody id="livePacketsBody"><tr><td colspan="7" class="packet-empty">No packets received yet. Start the sensor and generate normal network activity to see real traffic here.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="packet-feed-note">Privacy: the sensor sends packet header metadata only (addresses, ports, protocol, size and time). Packet payload/content is not sent to this feed or stored by this feature. This view shows only traffic visible to the selected network adapter.</div>
   </section>
 
   <section class="overview-grid">
