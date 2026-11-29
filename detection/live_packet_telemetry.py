@@ -7,7 +7,7 @@ from typing import Any
 
 from scapy.data import IP_PROTOS
 from scapy.layers.inet import ICMP, IP, TCP, UDP
-from scapy.layers.inet6 import ICMPv6, IPv6
+from scapy.layers.inet6 import IPv6
 from scapy.layers.l2 import ARP, Ether
 
 
@@ -57,7 +57,7 @@ def summarize_packet(packet: Any, interface: Any) -> dict:
             udp = packet[UDP]
             src_port, dst_port = int(udp.sport), int(udp.dport)
             protocol = "UDP"
-        elif packet.haslayer(ICMPv6):
+        elif int(ip6.nh) == 58:
             protocol = "ICMPv6"
         else:
             protocol = f"IPv6/{int(ip6.nh)}"
