@@ -32,6 +32,7 @@ The dashboard binds to loopback only by default and rejects non-loopback bind ad
 - GET /api/v1/alerts?limit=25&sort_by=created_at&sort_order=desc
 - GET /api/v1/alerts/{alert_id}
 - PATCH /api/v1/alerts/{alert_id} with a JSON status value such as investigating.
+- POST /assistant/explain (local dashboard server) for offline rule-based triage guidance.
 
 ## Limitations
 - This is a read/triage interface, not a packet-capture console.
