@@ -1,7 +1,7 @@
 """Pydantic schemas for sensor heartbeats and live packet telemetry."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -32,6 +32,7 @@ class PacketTelemetryIn(BaseModel):
     dst_mac: str | None = Field(default=None, max_length=64)
     protocol: str = Field(min_length=1, max_length=32)
     length: int = Field(ge=0, le=10_000_000)
+    layers: dict[str, dict[str, Any]] = Field(default_factory=dict)
 
 
 class SensorHeartbeatRequest(BaseModel):

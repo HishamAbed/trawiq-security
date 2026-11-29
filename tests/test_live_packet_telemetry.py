@@ -28,6 +28,14 @@ def test_summarize_outbound_tcp_packet_includes_headers_not_payload():
     assert event["dst_port"] == 443
     assert event["protocol"] == "TCP"
     assert event["length"] == len(packet)
+    assert event["layers"]["frame"]["captured_length"] == len(packet)
+    assert event["layers"]["ethernet"]["source_mac"] == "00:11:22:33:44:55"
+    assert event["layers"]["network"]["name"] == "IPv4"
+    assert event["layers"]["network"]["ttl"] == 64
+    assert event["layers"]["transport"]["name"] == "TCP"
+    assert event["layers"]["transport"]["source_port"] == 51515
+    assert event["layers"]["transport"]["destination_port"] == 443
+    assert event["layers"]["transport"]["flags"] == "S"
     assert "PRIVATE-PAYLOAD" not in repr(event)
     assert "payload" not in event
 
@@ -52,3 +60,6 @@ def test_summarize_inbound_arp_packet():
     assert event["dst_ip"] == "192.168.1.25"
     assert event["protocol"] == "ARP"
     assert event["src_port"] is None
+    assert event["layers"]["network"]["name"] == "ARP"
+    assert event["layers"]["network"]["operation"] == 1
+    assert event["layers"]["network"]["sender_ip"] == "192.168.1.1"
