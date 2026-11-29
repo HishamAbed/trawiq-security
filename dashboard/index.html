@@ -172,6 +172,24 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
  .panel{padding:14px}.action-item{grid-template-columns:1fr}.action-buttons{justify-content:flex-start}
 }
 
+
+/* Remote sensor / network interface picker */
+.sensor-picker{position:relative;display:inline-block;z-index:30}
+.sensor-summary{display:inline-flex;align-items:center;gap:10px;cursor:pointer;list-style:none;max-width:260px}
+.sensor-summary::-webkit-details-marker{display:none}
+.sensor-summary:after{content:"▾";font-size:11px;color:var(--muted)}
+.sensor-summary.online{border-color:#28664f;color:#7ce6b4;background:#0e2b24}
+.sensor-summary.pending{border-color:#665333;color:#ffd18b;background:#2c2417}
+.sensor-summary.offline{border-color:#65384a;color:#ff9bad;background:#301a28}
+.sensor-popover{position:absolute;right:0;top:calc(100% + 10px);width:min(340px,calc(100vw - 28px));padding:15px;border:1px solid #29445e;border-radius:13px;background:#0b1828;box-shadow:0 22px 55px #0009;z-index:80}
+.sensor-popover p{margin:0 0 12px;color:var(--muted);font-size:10px;line-height:1.5}
+.sensor-popover label{display:grid;gap:6px;color:#aabed2;font-size:10px;font-weight:750;margin:10px 0}
+.sensor-popover select{width:100%;min-width:0}
+.sensor-meta{font-size:10px;color:#91a8bf;line-height:1.6;background:#091522;border:1px solid #1c3046;border-radius:8px;padding:9px;margin:10px 0}
+.sensor-apply{width:100%}
+.sensor-picker[open] .sensor-summary{border-color:#4b8096}
+@media(max-width:700px){.sensor-picker{order:-1}.sensor-summary{max-width:100%}.sensor-popover{left:0;right:auto}}
+
 </style>
 <body>
 <aside class="sidebar" aria-label="Main navigation">
@@ -200,6 +218,16 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
   <div><div class="head-title">SECURITY OPERATIONS CENTER</div><div class="head-sub">NETWORK VISIBILITY · DETECTION · RESPONSE</div></div>
   <div class="head-right">
     <span class="state-pill idle" id="feedPill">WAITING FOR FLOWS</span>
+    <details class="sensor-picker" id="sensorPicker">
+      <summary class="state-pill offline sensor-summary" id="sensorSummary"><span id="sensorSummaryText">NO SENSOR REGISTERED</span></summary>
+      <div class="sensor-popover">
+        <p>Choose the sensor machine, then select which network adapter it should capture. Available choices are reported by the running sensor agent.</p>
+        <label>Sensor device<select id="sensorSelect"><option value="">Waiting for sensor…</option></select></label>
+        <label>Network interface<select id="interfaceSelect"><option value="">No interfaces reported</option></select></label>
+        <div class="sensor-meta" id="sensorInterfaceMeta">Start the sensor agent to discover Wi-Fi, Ethernet and other available adapters.</div>
+        <button id="applyInterface" class="primary sensor-apply" type="button" disabled>Apply capture interface</button>
+      </div>
+    </details>
     <span><i class="live-dot" id="liveDot"></i><span id="headerState">CONNECTING</span></span>
     <button id="logoutButton" class="small" type="button">Sign out ↗</button>
   </div>
@@ -209,7 +237,7 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
   <section class="page-hero section" id="overview">
     <div><div class="eyebrow">TRAWIQ SECURITY / OVERVIEW</div><h1>Threat Intelligence Overview</h1><div class="sub">Live network activity, machine-learning predictions and analyst response in one workspace.</div></div>
     <div class="toolbar">
-      <label>Auto refresh<select id="autoRefresh"><option value="15">Every 15 seconds</option><option value="30" selected>Every 30 seconds</option><option value="60">Every minute</option><option value="0">Off</option></select></label>
+      <label>Auto refresh<select id="autoRefresh"><option value="15" selected>Every 15 seconds</option><option value="30">Every 30 seconds</option><option value="60">Every minute</option><option value="0">Off</option></select></label>
       <button class="primary" id="refresh">Refresh telemetry ↻</button>
     </div>
   </section>
@@ -292,6 +320,7 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
   let currentStats = null;
   let currentActivity = {total_flows:0,total_detections:0,recent_flows:[],recent_detections:[]};
   let currentAlerts = [];
+  let currentSensors = [];
   const baseUrl = () => "";
   const safe = (value) => value === null || value === undefined || value === "" ? "—" : String(value);
   const dateText = (value) => {
@@ -334,6 +363,102 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     $("headerState").textContent = kind === "ok" ? "API ONLINE" : kind === "error" ? "API ERROR" : "CONNECTING";
     $("liveDot").classList.toggle("on", kind === "ok");
   }
+
+  function selectedSensor() {
+    return currentSensors.find(sensor => sensor.sensor_id === $("sensorSelect").value) || null;
+  }
+  function renderSelectedSensor() {
+    const sensor = selectedSensor();
+    const select = $("interfaceSelect");
+    select.replaceChildren();
+    if (!sensor) {
+      const option = document.createElement("option");
+      option.value = ""; option.textContent = "No sensor has checked in"; select.append(option);
+      $("sensorSummaryText").textContent = "NO SENSOR REGISTERED";
+      $("sensorSummary").className = "state-pill offline sensor-summary";
+      $("sensorInterfaceMeta").textContent = "Start the sensor agent with backend ingestion enabled to report this computer's network adapters.";
+      $("applyInterface").disabled = true;
+      return;
+    }
+
+    const interfaces = Array.isArray(sensor.interfaces) ? sensor.interfaces : [];
+    const requested = sensor.requested_interface || sensor.active_interface || "";
+    for (const iface of interfaces) {
+      const option = document.createElement("option");
+      option.value = iface.name;
+      const tags = [];
+      if (iface.category) tags.push(String(iface.category).toUpperCase());
+      if (iface.ip) tags.push("IP " + iface.ip);
+      if (iface.default_route) tags.push("DEFAULT ROUTE");
+      if (!iface.can_capture) tags.push("NOT CAPTURE-SELECTABLE");
+      option.textContent = iface.name + (tags.length ? " · " + tags.join(" · ") : "");
+      option.disabled = iface.can_capture === false;
+      select.append(option);
+    }
+    if (!interfaces.length) {
+      const option = document.createElement("option");
+      option.value = ""; option.textContent = "No interfaces reported"; select.append(option);
+    } else if (interfaces.some(iface => iface.name === requested && iface.can_capture !== false)) {
+      select.value = requested;
+    } else {
+      const firstAvailable = interfaces.find(iface => iface.can_capture !== false);
+      if (firstAvailable) select.value = firstAvailable.name;
+    }
+
+    const lastSeen = sensor.last_seen ? new Date(sensor.last_seen) : null;
+    const online = lastSeen && !Number.isNaN(lastSeen.getTime()) && Date.now() - lastSeen.getTime() < 20000;
+    const switching = sensor.active_interface !== sensor.requested_interface;
+    const stateText = switching ? "INTERFACE SWITCH PENDING" : online ? "SENSOR ONLINE" : "SENSOR OFFLINE";
+    $("sensorSummaryText").textContent = stateText + " · " + safe(sensor.hostname);
+    $("sensorSummary").className = "state-pill sensor-summary " + (switching ? "pending" : online ? "online" : "offline");
+    $("sensorInterfaceMeta").textContent =
+      "Active: " + safe(sensor.active_interface) +
+      " · Requested: " + safe(sensor.requested_interface) +
+      " · Last heartbeat: " + dateText(sensor.last_seen) +
+      (switching ? " · Waiting for the agent to apply the requested adapter." : "");
+    $("applyInterface").disabled = !interfaces.some(iface => iface.name === select.value && iface.can_capture !== false);
+  }
+  function renderSensors(payload) {
+    currentSensors = Array.isArray(payload.items) ? payload.items : [];
+    const sensorSelect = $("sensorSelect");
+    const previous = sensorSelect.value;
+    sensorSelect.replaceChildren();
+    for (const sensor of currentSensors) {
+      const option = document.createElement("option");
+      option.value = sensor.sensor_id;
+      option.textContent = sensor.hostname + " · " + sensor.sensor_id.slice(0,8);
+      sensorSelect.append(option);
+    }
+    if (!currentSensors.length) {
+      const option = document.createElement("option");
+      option.value = ""; option.textContent = "Waiting for sensor…";
+      sensorSelect.append(option);
+    } else if (currentSensors.some(sensor => sensor.sensor_id === previous)) {
+      sensorSelect.value = previous;
+    } else {
+      sensorSelect.value = currentSensors[0].sensor_id;
+    }
+    renderSelectedSensor();
+  }
+  async function applySelectedInterface() {
+    const sensor = selectedSensor();
+    const interfaceName = $("interfaceSelect").value;
+    if (!sensor || !interfaceName) return;
+    $("applyInterface").disabled = true;
+    try {
+      await api("/api/v1/sensors/" + encodeURIComponent(sensor.sensor_id) + "/interface", {
+        method:"PATCH",
+        body:JSON.stringify({interface_name:interfaceName})
+      });
+      $("sensorPicker").open = false;
+      setStatus("Interface change requested: " + interfaceName + ". The sensor applies it on its next heartbeat (about 5 seconds).","ok");
+      await refresh();
+    } catch (error) {
+      setStatus(error.message,"error");
+      renderSelectedSensor();
+    }
+  }
+
   function renderMetrics(stats, activity) {
     const flows = Array.isArray(activity.recent_flows) ? activity.recent_flows : [];
     const detections = Array.isArray(activity.recent_detections) ? activity.recent_detections : [];
@@ -563,13 +688,15 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     $("refresh").disabled = true;
     setStatus("Refreshing dashboard telemetry…");
     try {
-      const [stats,alerts,activity] = await Promise.all([
+      const [stats,alerts,activity,sensors] = await Promise.all([
         api("/api/v1/dashboard/stats?recent_limit=10"),
         api("/api/v1/alerts?limit=100&sort_by=created_at&sort_order=desc"),
-        api("/api/v1/dashboard/activity?limit=100")
+        api("/api/v1/dashboard/activity?limit=100"),
+        api("/api/v1/sensors")
       ]);
       currentStats = stats;
       currentActivity = activity || currentActivity;
+      renderSensors(sensors);
       renderMetrics(stats,currentActivity);
       renderFlows(currentActivity);
       renderDetections(currentActivity);
@@ -587,6 +714,9 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     if (seconds > 0) timer = setInterval(refresh,seconds * 1000);
   }
   $("refresh").addEventListener("click",refresh);
+  $("sensorSelect").addEventListener("change",renderSelectedSensor);
+  $("interfaceSelect").addEventListener("change",renderSelectedSensor);
+  $("applyInterface").addEventListener("click",applySelectedInterface);
   $("logoutButton").addEventListener("click",async () => {
     try { await fetch("/auth/logout",{method:"POST",credentials:"same-origin"}); }
     finally { window.location.replace("/"); }
