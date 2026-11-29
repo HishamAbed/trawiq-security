@@ -83,6 +83,10 @@ class Settings(BaseSettings):
         """Normalize empty database URL strings to None."""
         if isinstance(value, str):
             stripped = value.strip()
+            if stripped.startswith("postgres://"):
+                return "postgresql+psycopg://" + stripped[len("postgres://"):]
+            if stripped.startswith("postgresql://"):
+                return "postgresql+psycopg://" + stripped[len("postgresql://"):]
             return stripped or None
         return value
 
