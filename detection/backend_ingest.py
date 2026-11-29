@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import os
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from uuid import uuid4
@@ -24,12 +25,15 @@ def _utc_iso(timestamp: float) -> str:
 class BackendIngestClient:
     """Send completed live flows and their V4 predictions to FastAPI."""
 
-    def __init__(self, base_url: str, timeout: float = 3.0) -> None:
+    def __init__(self, base_url: str, timeout: float = 3.0, api_key: str | None = None) -> None:
         cleaned = base_url.strip().rstrip("/")
         if not cleaned.startswith(("http://", "https://")):
             raise ValueError("Backend URL must start with http:// or https://")
         self.base_url = cleaned
         self.timeout = timeout
+        self.api_key = api_key or os.getenv("TRAWIQ_INGEST_API_KEY", "").strip()
+        if not self.api_key:
+            raise ValueError("Set TRAWIQ_INGEST_API_KEY to the sensor API key before enabling backend ingestion.")
 
     @staticmethod
     def build_payloads(flow: dict, prediction: dict) -> tuple[dict, dict]:
@@ -140,7 +144,10 @@ class BackendIngestClient:
         request = Request(
             self.base_url + path,
             data=body,
-            headers={"Content-Type": "application/json"},
+            headers={
+                "Content-Type": "application/json",
+                "X-TRAWIQ-INGEST-KEY": self.api_key,
+            },
             method="POST",
         )
         try:
