@@ -27,8 +27,14 @@ class LiveCapture:
             return "bluetooth"
         return "other"
 
+    def refresh_interfaces(self):
+        """Refresh Scapy's adapter snapshot to include added or removed adapters."""
+        self.interfaces = list(conf.ifaces.values())
+        return self.interfaces
+
     def get_interfaces(self):
-        """Return all discovered interfaces and enough metadata for safe selection."""
+        """Return all currently discovered interfaces and safe-selection metadata."""
+        self.refresh_interfaces()
         default_name = None
         try:
             default_interface, source_ip, _gateway = conf.route.route("0.0.0.0")
@@ -61,11 +67,8 @@ class LiveCapture:
         return results
 
     def get_default_interface(self):
-        """Return the interface selected by the host routing table.
-
-        This lets each customer sensor use its own active network adapter
-        without hard-coding a Wi-Fi/Ethernet interface name.
-        """
+        """Return the active default-route adapter without a hard-coded name."""
+        self.refresh_interfaces()
         try:
             route_interface, source_ip, _gateway = conf.route.route("0.0.0.0")
             if route_interface is not None and source_ip not in {
