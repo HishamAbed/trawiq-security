@@ -90,7 +90,7 @@ Copy `.env.example` to `.env` inside `backend/` and configure `DATABASE_URL`:
 Copy-Item .env.example .env
 ```
 
-The supplied `.env.example` uses a local SQLite database. Copy it to `.env`, then set unique values for `ADMIN_PASSWORD`, `SESSION_SECRET`, and `INGEST_API_KEY` before starting the API. Never commit the real `.env` file.
+The supplied `.env.example` uses a local SQLite database. Copy it to `.env`, then set a unique `ADMIN_PASSWORD` (16+ characters), `SESSION_SECRET` (32+ characters), and `INGEST_API_KEY` (32+ characters) before starting the API. Generate random values with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Never commit the real `.env` file.
 
 Key environment variables:
 - `APP_ENV`: `development`, `test`, or `production` (production requires PostgreSQL plus strong authentication and sensor secrets).
