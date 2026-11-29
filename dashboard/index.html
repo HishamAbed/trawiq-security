@@ -420,6 +420,33 @@ body.v2{background:
 .v2 #liveMonitor .packet-metric small{font-size:9px}
 @media(max-width:900px){.v2 header{flex-direction:column;align-items:stretch;gap:10px}.v2 .head-right{justify-content:flex-start;gap:9px;padding:0}.v2 .head-sep{display:none}.v2 .clock{font-size:11px;color:var(--muted)}.v2 .user-menu{margin-left:auto}}
 
+/* Live packet table: fit width, scroll vertically only */
+.v2 .packet-feed-table{max-height:430px;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#1f4b80 transparent}
+.v2 .packet-feed-table table{min-width:0!important;width:100%;table-layout:fixed}
+.v2 .packet-feed-table th,.v2 .packet-feed-table td{white-space:normal;overflow-wrap:anywhere;word-break:break-word;padding:8px 7px;font-size:10.5px;line-height:1.35;vertical-align:middle}
+.v2 .packet-feed-table thead th{position:sticky;top:0;z-index:2;background:#0a1d3a;box-shadow:0 1px 0 #163a66;font-size:9.5px}
+.v2 .packet-feed-table th:nth-child(1){width:15%}
+.v2 .packet-feed-table th:nth-child(2){width:11%}
+.v2 .packet-feed-table th:nth-child(3){width:23%}
+.v2 .packet-feed-table th:nth-child(4){width:23%}
+.v2 .packet-feed-table th:nth-child(5){width:10%}
+.v2 .packet-feed-table th:nth-child(6){width:8%}
+.v2 .packet-feed-table th:nth-child(7){width:10%}
+.v2 .packet-feed-table td.ip-cell{font-size:10px}
+.v2 .packet-feed-table .proto{padding:3px 6px}
+.v2 .packet-feed-table::-webkit-scrollbar{width:8px}
+.v2 .packet-feed-table::-webkit-scrollbar-thumb{background:#1f4b80;border-radius:8px}
+.v2 .packet-feed-table thead th{white-space:nowrap;overflow-wrap:normal;word-break:normal;letter-spacing:.03em;font-size:9px;overflow:hidden;text-overflow:ellipsis}
+.v2 .packet-feed-table td.proto{display:table-cell;background:transparent;padding:8px 7px;color:#7ff0ff;font-weight:800;font-size:10.5px;border-radius:0}
+.v2 .packet-feed-table th:nth-child(1){width:15%}.v2 .packet-feed-table th:nth-child(2){width:10%}
+.v2 .packet-feed-table th:nth-child(3){width:24%}.v2 .packet-feed-table th:nth-child(4){width:22%}
+.v2 .packet-feed-table th:nth-child(5){width:11%}.v2 .packet-feed-table th:nth-child(6){width:7%}.v2 .packet-feed-table th:nth-child(7){width:11%}
+.v2 .packet-feed-table thead th{letter-spacing:.01em;padding:8px 5px}
+.v2 .packet-feed-table th:nth-child(1){width:15%}.v2 .packet-feed-table th:nth-child(2){width:12%}
+.v2 .packet-feed-table th:nth-child(3){width:23%}.v2 .packet-feed-table th:nth-child(4){width:22%}
+.v2 .packet-feed-table th:nth-child(5){width:10%}.v2 .packet-feed-table th:nth-child(6){width:9%}.v2 .packet-feed-table th:nth-child(7){width:9%}
+.v2 .packet-feed-table td:nth-child(2),.v2 .packet-feed-table td:nth-child(6){white-space:nowrap;overflow-wrap:normal;word-break:normal;font-size:9.5px}
+
 </style>
 <body class="v2">
 <aside class="sidebar" aria-label="Main navigation">
