@@ -23,7 +23,9 @@ backend/
 │   ├── env.py
 │   ├── script.py.mako
 │   └── versions/
-│       └── 0001_initial_schema.py
+│       ├── 0001_initial_schema.py
+│       ├── 0002_drop_duplicate_unique_indexes.py
+│       └── 0003_sensor_registry.py
 ├── app/
 │   ├── main.py
 │   ├── api/
