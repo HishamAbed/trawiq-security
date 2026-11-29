@@ -46,6 +46,7 @@ main{max-width:1500px;margin:auto;padding:28px clamp(14px,3vw,42px) 60px}.eyebro
 <dialog id="detailDialog"><div class="panel-head"><h2 id="detailTitle">Alert details</h2><button id="closeDetail" class="small">Close</button></div><pre id="detailBody">Loading…</pre></dialog>
 <script>
 
+
 (() => {
   const $ = (id) => document.getElementById(id);
   let timer = null;
@@ -234,6 +235,34 @@ main{max-width:1500px;margin:auto;padding:28px clamp(14px,3vw,42px) 60px}.eyebro
   });
   $("autoRefresh").addEventListener("change", configureTimer);
   $("closeDetail").addEventListener("click", () => $("detailDialog").close());
+
+  const _renderStats = renderStats;
+  renderStats = function(stats) {
+    _renderStats(stats);
+    const severity = stats.alerts_by_severity || {};
+    const weighted = (Number(severity.critical)||0)*30 + (Number(severity.high)||0)*18 + (Number(severity.medium)||0)*8 + (Number(severity.low)||0)*2;
+    const risk = Math.max(0, Math.min(100, Math.round(100 * (1 - Math.exp(-weighted/100)))));
+    const health = 100-risk;
+    for (const [arcId,labelId,value] of [["riskArc","riskGauge",risk],["healthArc","healthGauge",health]]) {
+      const arc=$(arcId); arc.style.strokeDashoffset=314*(1-value/100);
+      arc.classList.toggle("warn",arcId==="riskArc"&&value>=30&&value<65);
+      arc.classList.toggle("danger",arcId==="riskArc"&&value>=65);
+      $(labelId).textContent=value+"%";
+    }
+  };
+  const _renderActivity = renderActivity;
+  renderActivity = function(activity) {
+    _renderActivity(activity);
+    $("modelEvents").textContent=Array.isArray(activity.recent_detections)?activity.recent_detections.length:"—";
+    $("aiState").textContent=(Number(activity.total_detections)||0)>0?"TELEMETRY RECEIVED":"AWAITING DATA";
+  };
+  const _setStatus = setStatus;
+  setStatus = function(message,kind="") {
+    _setStatus(message,kind);
+    $("headerState").textContent=kind==="ok"?"API ONLINE":"API OFFLINE";
+    $("liveDot").classList.toggle("on",kind==="ok");
+  };
+
   refresh();
 })();
 
@@ -255,4 +284,5 @@ const originalRenderActivity = renderActivity;
 renderActivity = function(activity){ originalRenderActivity(activity); $("modelEvents").textContent=Array.isArray(activity.recent_detections)?activity.recent_detections.length:"—"; $("aiState").textContent=(Number(activity.total_detections)||0)>0?"TELEMETRY RECEIVED":"AWAITING DATA"; };
 const originalSetStatus = setStatus;
 setStatus = function(message,kind=""){originalSetStatus(message,kind);$("headerState").textContent=kind==="ok"?"API ONLINE":"API OFFLINE";$("liveDot").classList.toggle("on",kind==="ok");};
+
 </script></body></html>
