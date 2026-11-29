@@ -302,12 +302,16 @@ python main.py live-ml --interface "Wi-Fi"
 Send completed live flows and V4 predictions to the local backend/dashboard:
 
 ```powershell
-$env:TRAWIQ_INGEST_API_KEY = "the-same-value-as-backend-INGEST_API_KEY"
-$env:TRAWIQ_INGEST_API_KEY = "<same value as backend/.env INGEST_API_KEY>"
-cd ..
-$env:TRAWIQ_INGEST_API_KEY = "<same value as backend/.env INGEST_API_KEY>"
-python main.py live-ml --interface "Wi-Fi" --backend-url http://127.0.0.1:8000
+# Run from the repository root, with the backend already running.
+$line = Get-Content .\\backend\\.env |
+  Where-Object { $_ -match '^INGEST_API_KEY=' } |
+  Select-Object -Last 1
+if (-not $line) { throw "INGEST_API_KEY is missing from backend/.env" }
+$env:TRAWIQ_INGEST_API_KEY = $line.Substring("INGEST_API_KEY=".Length)
+python main.py live-ml --backend-url http://127.0.0.1:8000
 ```
+
+The sensor auto-detects the computer's current default-route adapter when `--interface` is omitted. Keep this process running; the dashboard can only request an adapter change while the sensor is online. A completed flow appears after the flow manager closes it (for example, TCP termination or an idle timeout), so light traffic may leave the feed idle.
 
 Non-BENIGN ML predictions are stored as unconfirmed telemetry by default and do not automatically create attack alerts.
 
@@ -329,9 +333,18 @@ Run the repository test suite:
 python -m pytest -q
 ```
 
-A previous local run completed with **24 passed, 28 warnings** before the latest alert-explainer and integrated-detection regression tests were added. Those newly added tests still need to be run in the local project environment. Scapy DNS deprecation warnings were present in the earlier run.
+GitHub Actions runs the root suite in `tests/` and the backend suite in `backend/tests/` on pushes and pull requests to `main`. To reproduce both locally:
 
-Backend tests are maintained separately under `backend/tests/` and should be run from the `backend/` directory using its own requirements and database test configuration.
+```powershell
+python -m pip install -r requirements.txt
+python -m pytest -q tests
+
+cd backend
+python -m pip install -r requirements.txt
+python -m pytest -q
+```
+
+The backend tests use an isolated in-memory SQLite database unless an optional `TEST_DATABASE_URL` is configured.
 
 ---
 
