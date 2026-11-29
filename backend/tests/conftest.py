@@ -29,6 +29,10 @@ def test_settings() -> Settings:
     return Settings(
         app_env="test",
         database_url="sqlite+pysqlite:///:memory:",
+        admin_username="soc-admin",
+        admin_password="test-password-long-enough-123",
+        session_secret="test-session-secret-0123456789-abcdefghijklmnopqrstuvwxyz",
+        ingest_api_key="test-ingest-key-0123456789-abcdefghijklmnopqrstuvwxyz",
         max_flow_batch_size=50,
         max_detection_batch_size=50,
         default_page_size=20,
@@ -68,7 +72,7 @@ def client(
     db_session: Session, test_settings: Settings
 ) -> Generator[TestClient, None, None]:
     """Provide a FastAPI TestClient wired to the isolated test DB session."""
-    app = create_app()
+    app = create_app(test_settings)
     app.dependency_overrides[get_database_session] = lambda: db_session
     app.dependency_overrides[get_app_settings] = lambda: test_settings
     app.dependency_overrides[get_alert_engine] = lambda: AlertEngine(
@@ -76,6 +80,12 @@ def client(
     )
 
     with TestClient(app) as test_client:
+        login_response = test_client.post(
+            "/auth/login",
+            json={"username": test_settings.admin_username, "password": test_settings.admin_password},
+        )
+        assert login_response.status_code == 200
+        test_client.headers.update({"X-TRAWIQ-INGEST-KEY": test_settings.ingest_api_key})
         yield test_client
 
     app.dependency_overrides.clear()
@@ -104,3 +114,17 @@ def pg_session() -> Generator[Session, None, None]:
         session.close()
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
+
+
+@pytest.fixture
+def anonymous_client(
+    db_session: Session, test_settings: Settings
+) -> Generator[TestClient, None, None]:
+    """Provide an unauthenticated client for access-control tests."""
+    app = create_app(test_settings)
+    app.dependency_overrides[get_database_session] = lambda: db_session
+    app.dependency_overrides[get_app_settings] = lambda: test_settings
+    app.dependency_overrides[get_alert_engine] = lambda: AlertEngine(settings=test_settings)
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()

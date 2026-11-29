@@ -1,50 +1,120 @@
-"""FastAPI application factory and middleware setup."""
+"""FastAPI application factory, authentication boundary, and middleware."""
 
 import logging
+import secrets
 import time
+from pathlib import Path
 
 from fastapi import FastAPI, Request, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
 from app.api.routes.alerts import router as alerts_router
+from app.api.routes.auth import router as auth_router
 from app.api.routes.dashboard import router as dashboard_router
 from app.api.routes.detections import router as detections_router
 from app.api.routes.flows import router as flows_router
 from app.api.routes.health import router as health_router
-from app.core.config import get_settings
+from app.core.auth import SESSION_COOKIE_NAME, verify_session_token
+from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 
 logger = logging.getLogger("trawiq.backend")
+INGEST_PATHS = {"/api/v1/flows", "/api/v1/detections/rules", "/api/v1/detections/ml"}
+PUBLIC_PATHS = {"/", "/auth/login", "/health", "/health/ready", "/favicon.ico"}
 
 
-def create_app() -> FastAPI:
-    """Create and configure the FastAPI application instance."""
-    settings = get_settings()
+def create_app(settings_override: Settings | None = None) -> FastAPI:
+    """Create the application with optional isolated settings for tests."""
+    settings = settings_override or get_settings()
     configure_logging(settings.log_level)
 
     application = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
         description=(
-            "TRAWIQ Security NIDS Backend & Alert Engine API for flow ingestion, "
-            "Rules/ML detection ingestion, alert correlation, and dashboard statistics."
+            "TRAWIQ Security protected NIDS backend for authenticated SOC access "
+            "and API-key-authenticated sensor ingestion."
         ),
         docs_url="/docs",
         redoc_url="/redoc",
     )
 
+    application.state.settings = settings
+
     @application.middleware("http")
-    async def request_logging_middleware(request: Request, call_next):
+    async def security_and_logging_middleware(request: Request, call_next):
         start = time.perf_counter()
-        response = await call_next(request)
-        duration_ms = (time.perf_counter() - start) * 1000.0
-        logger.info(
-            "%s %s -> %s (%.2f ms)",
-            request.method,
-            request.url.path,
-            response.status_code,
-            duration_ms,
+        path = request.url.path
+        method = request.method.upper()
+
+        if path == "/auth/login" and method == "POST":
+            origin = request.headers.get("origin")
+            host = request.headers.get("host", "").lower()
+            if origin:
+                from urllib.parse import urlsplit
+                if urlsplit(origin).netloc.lower() != host:
+                    response = JSONResponse(status_code=403, content={"detail": "Cross-origin request rejected."})
+                else:
+                    response = await call_next(request)
+            else:
+                response = await call_next(request)
+        elif path in INGEST_PATHS and method == "POST":
+            expected = settings.ingest_api_key or ""
+            supplied = request.headers.get("x-trawiq-ingest-key", "")
+            if not expected or not secrets.compare_digest(supplied, expected):
+                response = JSONResponse(
+                    status_code=401,
+                    content={"detail": "Valid sensor API key required."},
+                )
+            else:
+                response = await call_next(request)
+        elif path not in PUBLIC_PATHS and (
+            path == "/dashboard"
+            or path.startswith("/api/")
+            or path in {"/auth/me", "/auth/logout", "/docs", "/redoc", "/openapi.json"}
+        ):
+            token = request.cookies.get(SESSION_COOKIE_NAME, "")
+            authenticated = verify_session_token(token, settings)
+            if not authenticated:
+                if path == "/dashboard":
+                    response = RedirectResponse("/", status_code=303)
+                else:
+                    response = JSONResponse(
+                        status_code=401,
+                        content={"detail": "Authentication required."},
+                    )
+            else:
+                origin = request.headers.get("origin")
+                host = request.headers.get("host", "").lower()
+                if method in {"POST", "PUT", "PATCH", "DELETE"} and origin:
+                    from urllib.parse import urlsplit
+                    if urlsplit(origin).netloc.lower() != host:
+                        response = JSONResponse(
+                            status_code=403,
+                            content={"detail": "Cross-origin request rejected."},
+                        )
+                    else:
+                        response = await call_next(request)
+                else:
+                    response = await call_next(request)
+        else:
+            response = await call_next(request)
+
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
         )
+        if settings.app_env == "production":
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        if path.startswith("/api/") or path.startswith("/auth/") or path in {"/dashboard", "/docs", "/redoc", "/openapi.json"}:
+            response.headers["Cache-Control"] = "no-store"
+
+        duration_ms = (time.perf_counter() - start) * 1000.0
+        logger.info("%s %s -> %s (%.2f ms)", method, path, response.status_code, duration_ms)
         return response
 
     @application.exception_handler(Exception)
@@ -55,12 +125,24 @@ def create_app() -> FastAPI:
             content={"detail": "Internal server error."},
         )
 
+    @application.get("/", include_in_schema=False)
+    def login_page():
+        """Serve the public login screen; dashboard content stays protected."""
+        login_file = Path(__file__).resolve().parents[2] / "dashboard" / "login.html"
+        return FileResponse(login_file)
+
+    @application.get("/dashboard", include_in_schema=False)
+    def dashboard_page():
+        """Serve the SOC dashboard after middleware authentication."""
+        dashboard_file = Path(__file__).resolve().parents[2] / "dashboard" / "index.html"
+        return FileResponse(dashboard_file)
+
+    application.include_router(auth_router)
     application.include_router(health_router)
     application.include_router(flows_router)
     application.include_router(detections_router)
     application.include_router(alerts_router)
     application.include_router(dashboard_router)
-
     return application
 
 

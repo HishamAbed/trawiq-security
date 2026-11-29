@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/member-3-detection-rules
+      - feature/trawiq-authentication
   pull_request:
     branches:
       - main

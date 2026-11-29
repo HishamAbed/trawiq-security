@@ -261,7 +261,7 @@ The `backend/` folder contains:
 - SQLAlchemy models and Alembic migrations.
 - Backend tests and API contract documentation.
 
-See [Backend README](backend/README.md) for database configuration, migrations, API startup, and backend tests.
+See [Backend README](backend/README.md) for database configuration, migrations, API startup, and backend tests. See [Render Deployment](DEPLOY_RENDER.md) for hosted setup and sensor connection.
 
 ### Dashboard
 
@@ -273,13 +273,9 @@ The `dashboard/` folder contains a dependency-free HTML/CSS/JavaScript SOC dashb
 - Alert workflow status updates.
 - Manual and optional timed refresh.
 
-For a single-machine demo, the supplied backend `.env.example` uses SQLite. Copy it to `backend/.env`, run migrations, start the backend, then start the local dashboard proxy from the repository root:
+For a single-machine demo, copy `backend/.env.example` to `backend/.env`, set unique `ADMIN_PASSWORD`, `SESSION_SECRET`, and `INGEST_API_KEY` values, run migrations, and start the backend:
 
-```powershell
-python dashboard/server.py
-```
-
-Open `http://127.0.0.1:5500`. The dashboard development server binds to loopback and proxies API requests to the local backend. Do not expose it to an untrusted network. The backend currently does not provide a dashboard authentication layer.
+Open `http://127.0.0.1:8000/`. Visitors see the TRAWIQ login screen; the SOC dashboard, alert APIs, and documentation require a signed operator session. This first release uses one configured operator account (`ADMIN_USERNAME` / `ADMIN_PASSWORD`); do not share it beyond trusted operators. The legacy `dashboard/server.py` is for local-only development and must not be exposed to a network.
 
 ---
 
@@ -306,6 +302,10 @@ python main.py live-ml --interface "Wi-Fi"
 Send completed live flows and V4 predictions to the local backend/dashboard:
 
 ```powershell
+$env:TRAWIQ_INGEST_API_KEY = "the-same-value-as-backend-INGEST_API_KEY"
+$env:TRAWIQ_INGEST_API_KEY = "<same value as backend/.env INGEST_API_KEY>"
+cd ..
+$env:TRAWIQ_INGEST_API_KEY = "<same value as backend/.env INGEST_API_KEY>"
 python main.py live-ml --interface "Wi-Fi" --backend-url http://127.0.0.1:8000
 ```
 
@@ -387,18 +387,14 @@ Terminal 1 — backend:
 ```powershell
 cd backend
 Copy-Item .env.example .env
+# Generate three different random values, then paste them into backend/.env:
+python -c "import secrets; print('ADMIN_PASSWORD='+secrets.token_urlsafe(24)); print('SESSION_SECRET='+secrets.token_urlsafe(48)); print('INGEST_API_KEY='+secrets.token_urlsafe(48))"
 python -m pip install -r requirements.txt
 alembic upgrade head
 uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-Terminal 2 — dashboard (from repository root):
-
-```powershell
-python dashboard/server.py
-```
-
-Open `http://127.0.0.1:5500`. Terminal 3 — start live Wi-Fi capture and backend ingestion:
+Open `http://127.0.0.1:8000/` in your browser and sign in. Terminal 2 — set the sensor key and start live Wi-Fi capture and backend ingestion:
 
 ```powershell
 python main.py live-ml --interface "Wi-Fi" --backend-url http://127.0.0.1:8000

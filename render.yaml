@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: trawiq-security
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health/ready
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: INGEST_API_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: trawiq-security-db
+          property: connectionString
+      - key: PYTHON_VERSION
+        value: 3.12.8
+databases:
+  - name: trawiq-security-db
+    plan: free
+    databaseName: trawiq_security
+    user: trawiq_user
