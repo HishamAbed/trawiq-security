@@ -1,5 +1,7 @@
 """Sensor heartbeat and operator-controlled network-interface selection."""
 
+from datetime import timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -17,6 +19,7 @@ from app.schemas.sensor import (
 )
 
 router = APIRouter(prefix="/api/v1/sensors", tags=["Sensors"])
+SENSOR_ONLINE_WINDOW = timedelta(seconds=30)
 
 
 def _available_interfaces(sensor: Sensor) -> dict[str, dict]:
@@ -116,6 +119,17 @@ def request_sensor_interface(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Sensor was not found. Start the sensor agent first.",
+        )
+
+    last_seen = sensor.last_seen
+    if last_seen.tzinfo is None:
+        # SQLite strips timezone metadata from DateTime values; timestamps are
+        # written in UTC, so restore UTC before comparing with utc_now().
+        last_seen = last_seen.replace(tzinfo=timezone.utc)
+    if utc_now() - last_seen > SENSOR_ONLINE_WINDOW:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Sensor is offline. Start the sensor agent and wait for a fresh heartbeat before changing its interface.",
         )
 
     selected = _available_interfaces(sensor).get(payload.interface_name)
