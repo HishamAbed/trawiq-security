@@ -60,7 +60,7 @@ def create_app() -> FastAPI:
     @application.get("/", include_in_schema=False)
     def dashboard_index():
         """Serve the SOC dashboard from the same origin as the API."""
-        dashboard_file = Path(__file__).resolve().parents[3] / "dashboard" / "index.html"
+        dashboard_file = Path(__file__).resolve().parents[2] / "dashboard" / "index.html"
         return FileResponse(dashboard_file)
 
     application.include_router(health_router)
