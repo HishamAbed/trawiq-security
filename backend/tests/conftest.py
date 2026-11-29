@@ -114,3 +114,17 @@ def pg_session() -> Generator[Session, None, None]:
         session.close()
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
+
+
+@pytest.fixture
+def anonymous_client(
+    db_session: Session, test_settings: Settings
+) -> Generator[TestClient, None, None]:
+    """Provide an unauthenticated client for access-control tests."""
+    app = create_app(test_settings)
+    app.dependency_overrides[get_database_session] = lambda: db_session
+    app.dependency_overrides[get_app_settings] = lambda: test_settings
+    app.dependency_overrides[get_alert_engine] = lambda: AlertEngine(settings=test_settings)
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
