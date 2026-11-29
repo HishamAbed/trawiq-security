@@ -80,6 +80,110 @@ def summarize_packet(packet: Any, interface: Any) -> dict:
     except (TypeError, ValueError, OSError):
         observed_at = datetime.now(timezone.utc)
 
+    # Keep protocol headers as structured, JSON-safe values for Wireshark-style
+    # inspection. Application payload bytes are intentionally never included.
+    layers: dict[str, dict[str, Any]] = {
+        "frame": {
+            "captured_length": int(len(packet)),
+            "layer_count": len(packet.layers()),
+        }
+    }
+    if packet.haslayer(Ether):
+        ethernet = packet[Ether]
+        layers["ethernet"] = {
+            "source_mac": str(ethernet.src),
+            "destination_mac": str(ethernet.dst),
+            "ether_type": int(ethernet.type),
+        }
+    if packet.haslayer(IP):
+        ip = packet[IP]
+        layers["network"] = {
+            "name": "IPv4",
+            "version": int(ip.version),
+            "header_length": int(ip.ihl or 0) * 4,
+            "dscp": int(ip.tos) >> 2,
+            "ecn": int(ip.tos) & 0x03,
+            "total_length": int(ip.len or 0),
+            "identification": int(ip.id),
+            "flags": str(ip.flags),
+            "fragment_offset": int(ip.frag),
+            "ttl": int(ip.ttl),
+            "protocol_number": int(ip.proto),
+            "header_checksum": int(ip.chksum or 0),
+            "source_ip": str(ip.src),
+            "destination_ip": str(ip.dst),
+        }
+    elif packet.haslayer(IPv6):
+        ip6 = packet[IPv6]
+        layers["network"] = {
+            "name": "IPv6",
+            "version": int(ip6.version),
+            "traffic_class": int(ip6.tc),
+            "flow_label": int(ip6.fl),
+            "payload_length": int(ip6.plen or 0),
+            "next_header": int(ip6.nh),
+            "hop_limit": int(ip6.hlim),
+            "source_ip": str(ip6.src),
+            "destination_ip": str(ip6.dst),
+        }
+    elif packet.haslayer(ARP):
+        arp = packet[ARP]
+        layers["network"] = {
+            "name": "ARP",
+            "hardware_type": int(arp.hwtype),
+            "protocol_type": int(arp.ptype),
+            "hardware_size": int(arp.hwlen),
+            "protocol_size": int(arp.plen),
+            "operation": int(arp.op),
+            "sender_mac": str(arp.hwsrc),
+            "sender_ip": str(arp.psrc),
+            "target_mac": str(arp.hwdst),
+            "target_ip": str(arp.pdst),
+        }
+    if packet.haslayer(TCP):
+        tcp = packet[TCP]
+        layers["transport"] = {
+            "name": "TCP",
+            "source_port": int(tcp.sport),
+            "destination_port": int(tcp.dport),
+            "sequence_number": int(tcp.seq),
+            "acknowledgment_number": int(tcp.ack),
+            "data_offset": int(tcp.dataofs or 0),
+            "reserved": int(tcp.reserved),
+            "flags": str(tcp.flags),
+            "window_size": int(tcp.window),
+            "checksum": int(tcp.chksum or 0),
+            "urgent_pointer": int(tcp.urgptr),
+            "options": [str(option) for option in (tcp.options or [])],
+        }
+    elif packet.haslayer(UDP):
+        udp = packet[UDP]
+        layers["transport"] = {
+            "name": "UDP",
+            "source_port": int(udp.sport),
+            "destination_port": int(udp.dport),
+            "length": int(udp.len or 0),
+            "checksum": int(udp.chksum or 0),
+        }
+    elif packet.haslayer(ICMP):
+        icmp = packet[ICMP]
+        layers["transport"] = {
+            "name": "ICMP",
+            "type": int(icmp.type),
+            "code": int(icmp.code),
+            "checksum": int(icmp.chksum or 0),
+            "identifier": int(icmp.id),
+            "sequence": int(icmp.seq),
+        }
+    elif protocol == "ICMPv6":
+        icmp6 = packet.getlayer(IPv6).payload
+        layers["transport"] = {
+            "name": "ICMPv6",
+            "type": int(getattr(icmp6, "type", 0)),
+            "code": int(getattr(icmp6, "code", 0)),
+            "checksum": int(getattr(icmp6, "cksum", 0) or 0),
+        }
+
     return {
         "timestamp": observed_at.isoformat().replace("+00:00", "Z"),
         "interface_name": str(getattr(interface, "name", "unknown") or "unknown"),
@@ -92,4 +196,5 @@ def summarize_packet(packet: Any, interface: Any) -> dict:
         "dst_mac": dst_mac,
         "protocol": protocol,
         "length": int(len(packet)),
+        "layers": layers,
     }
