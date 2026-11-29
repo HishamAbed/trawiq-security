@@ -38,9 +38,12 @@ def build_parser() -> argparse.ArgumentParser:
         "check-ml", help="Load and validate the saved TRAWIQ V4 ML artifacts"
     )
 
-    subparsers.add_parser(
-        "live-ml", help="Run live packet capture, flow extraction, and V4 prediction"
+    live_ml = subparsers.add_parser(
+        "live-ml",
+        help="Run live packet capture, flow extraction, V4 prediction, and optional backend ingestion",
     )
+    live_ml.add_argument("--interface", help="Network interface name, e.g. Wi-Fi")
+    live_ml.add_argument("--backend-url", help="Optional backend URL, e.g. http://127.0.0.1:8000")
 
     explain = subparsers.add_parser(
         "explain-alert", help="Explain an alert JSON file with offline triage guidance"
@@ -76,7 +79,12 @@ def main() -> int:
         return run_module("ml_models.predict_v4", [])
 
     if args.command == "live-ml":
-        return run_module("detection.live_flow_capture", [])
+        command = []
+        if args.interface:
+            command.extend(["--interface", args.interface])
+        if args.backend_url:
+            command.extend(["--backend-url", args.backend_url])
+        return run_module("detection.live_flow_capture", command)
 
     if args.command == "explain-alert":
         command = [args.input]

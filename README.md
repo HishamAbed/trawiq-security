@@ -249,7 +249,7 @@ python main.py explain-alert data/processed/alerts.json --output data/processed/
 
 ## Function 6: Backend API & SOC Dashboard
 
-**Status: Backend implementation present; dashboard UI added; end-to-end integration validation pending**
+**Status: Backend ingestion and dashboard activity feed integrated; full deployment validation remains environment-dependent**
 
 ### Backend
 
@@ -273,7 +273,7 @@ The `dashboard/` folder contains a dependency-free HTML/CSS/JavaScript SOC dashb
 - Alert workflow status updates.
 - Manual and optional timed refresh.
 
-Run the backend first, then start the local dashboard proxy from the repository root:
+For a single-machine demo, the supplied backend `.env.example` uses SQLite. Copy it to `backend/.env`, run migrations, start the backend, then start the local dashboard proxy from the repository root:
 
 ```powershell
 python dashboard/server.py
@@ -297,11 +297,19 @@ Run live packet capture:
 python main.py capture --live --duration 30
 ```
 
-Run live flow capture and V4 prediction:
+Run live flow capture and V4 prediction without backend ingestion:
 
 ```powershell
-python main.py live-ml
+python main.py live-ml --interface "Wi-Fi"
 ```
+
+Send completed live flows and V4 predictions to the local backend/dashboard:
+
+```powershell
+python main.py live-ml --interface "Wi-Fi" --backend-url http://127.0.0.1:8000
+```
+
+Non-BENIGN ML predictions are stored as unconfirmed telemetry by default and do not automatically create attack alerts.
 
 Run the offline alert explainer:
 
@@ -370,3 +378,30 @@ TRAWIQ-Security/
 - Function 5: offline alert explanation is implemented; generative AI integration remains future work.
 - Function 6: backend and dashboard code are present; database setup and end-to-end integration tests remain required.
 - The repository is a development prototype, not a production-ready NIDS.
+
+
+### Local end-to-end startup (Windows PowerShell)
+
+Terminal 1 — backend:
+
+```powershell
+cd backend
+Copy-Item .env.example .env
+python -m pip install -r requirements.txt
+alembic upgrade head
+uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+Terminal 2 — dashboard (from repository root):
+
+```powershell
+python dashboard/server.py
+```
+
+Open `http://127.0.0.1:5500`. Terminal 3 — start live Wi-Fi capture and backend ingestion:
+
+```powershell
+python main.py live-ml --interface "Wi-Fi" --backend-url http://127.0.0.1:8000
+```
+
+Use an Administrator PowerShell if Npcap permissions require it. The dashboard server is local-development only and binds to loopback.

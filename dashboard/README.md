@@ -4,6 +4,7 @@ A lightweight, dependency-free SOC dashboard for the TRAWIQ FastAPI backend.
 
 ## Features
 - Alert totals, new-alert count, and alerts created in the last 24 hours.
+- Recent captured network flows and ML/rule prediction events.
 - Severity and status summaries.
 - Filterable alert list, alert detail inspection, and workflow status updates.
 - Manual refresh and optional 30/60-second refresh.
@@ -29,6 +30,7 @@ The dashboard binds to loopback only by default and rejects non-loopback bind ad
 
 ## API endpoints used
 - GET /api/v1/dashboard/stats?recent_limit=10
+- GET /api/v1/dashboard/activity?limit=20
 - GET /api/v1/alerts?limit=25&sort_by=created_at&sort_order=desc
 - GET /api/v1/alerts/{alert_id}
 - PATCH /api/v1/alerts/{alert_id} with a JSON status value such as investigating.
@@ -36,6 +38,7 @@ The dashboard binds to loopback only by default and rejects non-loopback bind ad
 
 ## Limitations
 - This is a read/triage interface, not a packet-capture console.
-- It displays data persisted by the backend; it does not itself ingest PCAP files or run the ML model.
+- It displays flows, predictions, and alerts persisted by the backend; it does not itself ingest PCAP files or run the ML model.
+- Start live ingestion separately with `python main.py live-ml --interface "Wi-Fi" --backend-url http://127.0.0.1:8000`.
 - The backend must be configured, migrated, and running before dashboard data can load.
 - Status changes are sent to the backend immediately.

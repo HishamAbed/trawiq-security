@@ -1,4 +1,4 @@
-"""Dashboard statistics query service."""
+"""Dashboard query services."""
 
 from datetime import timedelta
 
@@ -7,16 +7,23 @@ from sqlalchemy.orm import Session
 
 from app.db.base import utc_now
 from app.db.models.alert import Alert
+from app.db.models.detection_event import DetectionEvent
+from app.db.models.flow import NetworkFlow
 from app.schemas.alert import AlertOut
 from app.schemas.common import AlertStatus
-from app.schemas.dashboard import DashboardStatsResponse
+from app.schemas.dashboard import (
+    DashboardActivityResponse,
+    DashboardStatsResponse,
+    DetectionActivityOut,
+    FlowActivityOut,
+)
 
 
 def get_dashboard_stats(
     db: Session,
     recent_limit: int = 10,
 ) -> DashboardStatsResponse:
-    """Compute real database-derived alert statistics for the dashboard API."""
+    """Compute database-derived alert statistics."""
     total_alerts = db.scalar(select(func.count(Alert.id))) or 0
 
     new_alerts = (
@@ -68,4 +75,41 @@ def get_dashboard_stats(
         alerts_by_status=alerts_by_status,
         alerts_by_attack_type=alerts_by_attack_type,
         recent_alerts=recent_alerts,
+    )
+
+
+def get_dashboard_activity(
+    db: Session,
+    limit: int = 20,
+) -> DashboardActivityResponse:
+    """Return recent persisted flows and detection events for the SOC feed."""
+    total_flows = db.scalar(select(func.count(NetworkFlow.id))) or 0
+    total_detections = (
+        db.scalar(select(func.count(DetectionEvent.id))) or 0
+    )
+
+    flow_rows = db.scalars(
+        select(NetworkFlow)
+        .order_by(NetworkFlow.last_seen.desc(), NetworkFlow.id.desc())
+        .limit(limit)
+    ).all()
+    detection_rows = db.scalars(
+        select(DetectionEvent)
+        .order_by(
+            DetectionEvent.detected_at.desc(),
+            DetectionEvent.id.desc(),
+        )
+        .limit(limit)
+    ).all()
+
+    return DashboardActivityResponse(
+        total_flows=int(total_flows),
+        total_detections=int(total_detections),
+        recent_flows=[
+            FlowActivityOut.model_validate(item) for item in flow_rows
+        ],
+        recent_detections=[
+            DetectionActivityOut.model_validate(item)
+            for item in detection_rows
+        ],
     )
