@@ -16,6 +16,8 @@ def test_public_login_page_and_protected_dashboard(anonymous_client: TestClient)
 
     api = anonymous_client.get("/api/v1/dashboard/stats")
     assert api.status_code == 401
+    assert anonymous_client.get("/docs").status_code == 401
+    assert anonymous_client.get("/openapi.json").status_code == 401
 
 
 def test_login_rejects_bad_credentials_and_sets_http_only_cookie(
