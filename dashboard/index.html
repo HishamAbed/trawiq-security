@@ -21,7 +21,7 @@ main{max-width:1500px;margin:auto;padding:28px clamp(14px,3vw,42px) 60px}.eyebro
 @media(max-width:900px){.grid-top,.section-grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){header{height:auto;padding:14px;align-items:flex-start}.head-right{font-size:9px}.hero{align-items:flex-start;flex-direction:column}.gauges{gap:7px}.gauge{width:112px;height:112px}.metric-value{font-size:22px}.metrics{gap:8px}.panel{padding:13px}input{min-width:100%}}
 </style></head>
 <body>
-<header><div><div class="brand">TRAWIQ <b>SECURITY</b></div><div class="tagline">THINK BEYOND TRAFFIC · AI-POWERED NIDS</div></div><div class="head-right"><span><i class="live-dot" id="liveDot"></i><span id="headerState">CONNECTING</span></span><span> SOC CONSOLE · V1</span></div></header>
+<header><div><div class="brand">TRAWIQ <b>SECURITY</b></div><div class="tagline">THINK BEYOND TRAFFIC · AI-POWERED NIDS</div></div><div class="head-right"><span><i class="live-dot" id="liveDot"></i><span id="headerState">CONNECTING</span></span><span> SOC CONSOLE · V1</span><button id="logoutButton" class="small" type="button">Sign out ↗</button></div></header>
 <main>
 <div class="hero"><div><div class="eyebrow">Security operations center</div><h1>Threat Intelligence Overview</h1><div class="sub">Real-time visibility into network flows, detections and security alerts.</div></div><div class="toolbar"><label>Backend API URL<input id="apiBase" value="" placeholder="Same-origin API" spellcheck="false"></label><label>Auto refresh<select id="autoRefresh"><option value="0">Off</option><option value="30">Every 30 seconds</option><option value="60">Every minute</option></select></label><button class="primary" id="refresh">Refresh telemetry ↻</button></div></div>
 <div id="status" class="status">Connecting to TRAWIQ backend…</div>
@@ -230,6 +230,9 @@ main{max-width:1500px;margin:auto;padding:28px clamp(14px,3vw,42px) 60px}.eyebro
     if (seconds > 0) timer = setInterval(refresh, seconds * 1000);
   }
   $("refresh").addEventListener("click", refresh);
+  $("logoutButton").addEventListener("click", async () => {
+    try { await fetch("/auth/logout", {method:"POST", credentials:"same-origin"}); } finally { location.replace("/"); }
+  });
   $("applyFilters").addEventListener("click", async () => {
     try { renderAlerts(await loadAlerts()); } catch (error) { setStatus(error.message, "error"); }
   });
