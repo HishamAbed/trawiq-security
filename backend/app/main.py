@@ -14,12 +14,13 @@ from app.api.routes.dashboard import router as dashboard_router
 from app.api.routes.detections import router as detections_router
 from app.api.routes.flows import router as flows_router
 from app.api.routes.health import router as health_router
+from app.api.routes.sensors import router as sensors_router
 from app.core.auth import SESSION_COOKIE_NAME, verify_session_token
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 
 logger = logging.getLogger("trawiq.backend")
-INGEST_PATHS = {"/api/v1/flows", "/api/v1/detections/rules", "/api/v1/detections/ml"}
+INGEST_PATHS = {"/api/v1/flows", "/api/v1/detections/rules", "/api/v1/detections/ml", "/api/v1/sensors/heartbeat"}
 PUBLIC_PATHS = {"/", "/auth/login", "/health", "/health/ready", "/favicon.ico"}
 
 
@@ -143,6 +144,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     application.include_router(detections_router)
     application.include_router(alerts_router)
     application.include_router(dashboard_router)
+    application.include_router(sensors_router)
     return application
 
 
