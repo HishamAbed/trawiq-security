@@ -80,6 +80,15 @@ def test_client_requires_sensor_api_key_for_valid_backend_url(monkeypatch):
         raise AssertionError("Expected missing sensor API key to be rejected")
 
 
+def test_client_rejects_remote_plain_http_backend():
+    try:
+        BackendIngestClient("http://example.com", api_key="k" * 40)
+    except ValueError as error:
+        assert "HTTPS" in str(error)
+    else:
+        raise AssertionError("Expected remote HTTP backend to be rejected")
+
+
 def test_client_rejects_invalid_backend_url():
     try:
         BackendIngestClient("localhost:8000")
