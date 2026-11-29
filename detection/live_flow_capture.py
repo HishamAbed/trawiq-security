@@ -184,17 +184,26 @@ def main(argv=None):
                 f"Completed flows: {stats['completed_flows']}"
             )
 
+    heartbeat_confirmed = False
+
     def sync_sensor_configuration():
-        nonlocal selected
+        nonlocal selected, heartbeat_confirmed
         if backend_client is None:
             return
 
         try:
+            discovered_interfaces = interface_manager.get_interfaces()
             response = backend_client.send_sensor_heartbeat(
-                interface_manager.get_interfaces(),
+                discovered_interfaces,
                 selected.name,
             )
             requested_name = response.get("requested_interface") or selected.name
+            if not heartbeat_confirmed:
+                heartbeat_confirmed = True
+                print("\n[SENSOR HEARTBEAT] Backend connection confirmed.")
+                print("Sensor ID:", backend_client.sensor_id)
+                print("Active interface:", selected.name)
+                print("Requested interface:", requested_name)
             if requested_name == selected.name:
                 return
 
@@ -231,7 +240,7 @@ def main(argv=None):
     print("TRAWIQ SECURITY - LIVE AI DETECTION")
     print("=" * 70)
     print("Interface:", selected.name)
-    print("Capture status: RUNNING")
+    print("Capture status: STARTING")
     print("Flow management: ENABLED")
     print("Feature extraction: ENABLED")
     print("V4 AI prediction: ENABLED")
@@ -244,19 +253,27 @@ def main(argv=None):
     print("Press CTRL+C to stop.")
     print("=" * 70)
 
+    capture_error = None
     try:
         while True:
             sync_sensor_configuration()
-            sniff(
-                iface=selected,
-                prn=process_live_packet,
-                store=False,
-                timeout=5,
-            )
+            try:
+                sniff(
+                    iface=selected,
+                    prn=process_live_packet,
+                    store=False,
+                    timeout=5,
+                )
+            except KeyboardInterrupt:
+                raise
+            except Exception as error:
+                capture_error = error
+                print("\n[CAPTURE ERROR] Packet capture failed on interface:", selected.name)
+                print("Reason:", error)
+                print("Check that Npcap is installed, the adapter is enabled, and PowerShell has capture permissions.")
+                break
     except KeyboardInterrupt:
         print("\nCapture stopped by user.")
-    except Exception as error:
-        print("\nCapture error:", error)
     finally:
         print("\nFlushing remaining active flows...")
         flow_manager.flush_all()
@@ -268,7 +285,7 @@ def main(argv=None):
             print(f"{name.replace('_', ' ').title()}: {value}")
         print("=" * 70)
 
-    return 0
+    return 2 if capture_error is not None else 0
 
 
 if __name__ == "__main__":
