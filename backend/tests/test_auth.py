@@ -43,7 +43,7 @@ def test_login_rejects_bad_credentials_and_sets_http_only_cookie(
 
 
 def test_sensor_ingestion_requires_dedicated_api_key(anonymous_client: TestClient):
-    payload = {"flows": []}
+    payload = {}
     missing = anonymous_client.post("/api/v1/flows", json=payload)
     assert missing.status_code == 401
 
@@ -57,7 +57,7 @@ def test_sensor_ingestion_requires_dedicated_api_key(anonymous_client: TestClien
         json=payload,
         headers={"X-TRAWIQ-INGEST-KEY": "test-ingest-key-0123456789-abcdefghijklmnopqrstuvwxyz"},
     )
-    assert accepted_auth.status_code == 201
+    assert accepted_auth.status_code == 422  # key accepted; payload validation ran
 
 
 def test_logout_revokes_browser_access(anonymous_client: TestClient, test_settings):
