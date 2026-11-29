@@ -11,6 +11,7 @@ import json
 import os
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 
@@ -27,8 +28,11 @@ class BackendIngestClient:
 
     def __init__(self, base_url: str, timeout: float = 3.0, api_key: str | None = None) -> None:
         cleaned = base_url.strip().rstrip("/")
-        if not cleaned.startswith(("http://", "https://")):
-            raise ValueError("Backend URL must start with http:// or https://")
+        parsed = urlsplit(cleaned)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError("Backend URL must be a valid http:// or https:// URL")
+        if parsed.scheme == "http" and parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
+            raise ValueError("Use HTTPS for remote backend URLs so the sensor API key is not sent in clear text.")
         self.base_url = cleaned
         self.timeout = timeout
         self.api_key = api_key or os.getenv("TRAWIQ_INGEST_API_KEY", "").strip()
