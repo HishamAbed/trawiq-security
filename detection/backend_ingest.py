@@ -9,10 +9,13 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import json
 import os
+import socket
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from urllib.parse import urlsplit
 from uuid import uuid4
+
+from detection.sensor_identity import get_sensor_id
 
 
 def _utc_iso(timestamp: float) -> str:
@@ -36,6 +39,8 @@ class BackendIngestClient:
         self.base_url = cleaned
         self.timeout = timeout
         self.api_key = api_key or os.getenv("TRAWIQ_INGEST_API_KEY", "").strip()
+        self.sensor_id = get_sensor_id()
+        self.hostname = socket.gethostname()[:255] or "unknown-host"
         if not self.api_key:
             raise ValueError("Set TRAWIQ_INGEST_API_KEY to the sensor API key before enabling backend ingestion.")
 
@@ -166,6 +171,24 @@ class BackendIngestClient:
         except (URLError, TimeoutError) as error:
             raise RuntimeError(f"Backend is unavailable: {error}") from error
         return json.loads(raw) if raw else {}
+
+    def send_sensor_heartbeat(
+        self,
+        interfaces: list[dict],
+        active_interface: str,
+        agent_version: str = "0.2.0",
+    ) -> dict:
+        """Report available adapters and receive the operator's requested adapter."""
+        return self._post(
+            "/api/v1/sensors/heartbeat",
+            {
+                "sensor_id": self.sensor_id,
+                "hostname": self.hostname,
+                "interfaces": interfaces,
+                "active_interface": active_interface,
+                "agent_version": agent_version,
+            },
+        )
 
     def ingest_completed_flow(self, flow: dict, prediction: dict) -> dict:
         """Persist one flow, then persist its associated V4 prediction."""
