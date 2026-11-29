@@ -39,6 +39,8 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         redoc_url="/redoc",
     )
 
+    application.state.settings = settings
+
     @application.middleware("http")
     async def security_and_logging_middleware(request: Request, call_next):
         start = time.perf_counter()
