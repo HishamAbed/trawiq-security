@@ -6,6 +6,7 @@ backend. It binds to loopback by default so it is not exposed to the LAN.
 from __future__ import annotations
 
 import argparse
+import ipaddress
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -104,8 +105,17 @@ def main() -> None:
         parser.error("For safety, this development server only binds to loopback.")
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
-    if not args.backend.startswith(("http://127.0.0.1", "http://localhost", "http://[::1]")):
-        parser.error("--backend must point to a loopback HTTP backend.")
+    backend = urlsplit(args.backend)
+    try:
+        backend_host = backend.hostname or ""
+        is_loopback = (
+            backend_host.lower() == "localhost"
+            or ipaddress.ip_address(backend_host).is_loopback
+        )
+    except ValueError:
+        is_loopback = False
+    if backend.scheme != "http" or not is_loopback or backend.username or backend.password:
+        parser.error("--backend must be an unauthenticated loopback HTTP URL.")
 
     DashboardHandler.backend_url = args.backend.rstrip("/")
     server = ThreadingHTTPServer((args.host, args.port), DashboardHandler)
