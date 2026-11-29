@@ -90,11 +90,15 @@ Copy `.env.example` to `.env` inside `backend/` and configure `DATABASE_URL`:
 Copy-Item .env.example .env
 ```
 
-The supplied `.env.example` uses a local SQLite database so the dashboard can be started without installing PostgreSQL. Copy it to `.env`, then run migrations before starting the API.
+The supplied `.env.example` uses a local SQLite database. Copy it to `.env`, then set unique values for `ADMIN_PASSWORD`, `SESSION_SECRET`, and `INGEST_API_KEY` before starting the API. Never commit the real `.env` file.
 
 Key environment variables:
-- `APP_ENV`: `development`, `test`, or `production` (production requires a valid PostgreSQL `DATABASE_URL`).
+- `APP_ENV`: `development`, `test`, or `production` (production requires PostgreSQL plus strong authentication and sensor secrets).
 - `DATABASE_URL`: SQLAlchemy URL. Local default: `sqlite:///./trawiq_dev.db`. For shared deployments, use PostgreSQL, e.g. `postgresql+psycopg://postgres:postgres@localhost:5432/trawiq_nids`.
+- `ADMIN_USERNAME` / `ADMIN_PASSWORD`: one authorized SOC operator account; use a unique password of at least 16 characters.
+- `SESSION_SECRET`: random signing secret of at least 32 characters for HttpOnly browser sessions.
+- `INGEST_API_KEY`: separate random key of at least 32 characters for trusted live sensors; send it in `X-TRAWIQ-INGEST-KEY`.
+- `SESSION_DURATION_SECONDS`: browser session lifetime (default 8 hours).
 - `TEST_DATABASE_URL`: Optional PostgreSQL URL for PostgreSQL integration tests.
 - `MAX_FLOW_BATCH_SIZE`: Maximum flows per `POST /api/v1/flows` request (default `1000`).
 - `MAX_DETECTION_BATCH_SIZE`: Maximum events per detection batch (default `500`).
@@ -123,9 +127,7 @@ From `backend/`:
 uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Interactive OpenAPI / Swagger documentation is available at:
-- `http://localhost:8000/docs`
-- `http://localhost:8000/redoc`
+Open `http://localhost:8000/` for the TRAWIQ operator login. The dashboard and all dashboard APIs require a valid signed session cookie. Swagger and ReDoc are also protected.
 
 ## Running Tests
 
@@ -168,6 +170,6 @@ Start the API after copying `.env.example` to `.env` and running migrations. Fro
 python main.py live-ml --interface "Wi-Fi" --backend-url http://127.0.0.1:8000
 ```
 
-Each completed flow and its V4 prediction are sent to the backend. Non-BENIGN ML predictions are stored as **unconfirmed** detection events by default; they do not create attack alerts unless a trusted source supplies an explicit attack decision. The dashboard's Live Network Activity section displays persisted flows and predictions separately from alerts.
+Set `$env:TRAWIQ_INGEST_API_KEY` to the same secret as `INGEST_API_KEY` in the backend environment before starting live capture. Each completed flow and its V4 prediction are sent with the dedicated `X-TRAWIQ-INGEST-KEY` header. Non-BENIGN ML predictions are stored as **unconfirmed** detection events by default; they do not create attack alerts unless a trusted source supplies an explicit attack decision. The dashboard's Live Network Activity section displays persisted flows and predictions separately from alerts.
 
 The live capture process still requires Npcap and suitable Windows permissions. It only sees traffic visible to the selected adapter.
