@@ -1,0 +1,135 @@
+# TRAWIQ Security — Provisional Backend API Contracts (v1)
+
+> **Status:** Provisional Integration Contract (`v1`)
+> **Scope:** `backend/` ingestion, alert management, and dashboard APIs.
+
+## 1. Purpose & Repository Context
+
+At the time of backend implementation, no shared `PROJECT_CONTRACT.md`, `ARCHITECTURE.md`, or `contracts/` directory existed in the repository:
+- `preprocessing/feature_extraction.py` exports 37 flow feature columns (`src_ip`, `dst_ip`, `src_port`, `dst_port`, `protocol`, `flow_start_time`, `flow_duration`, `total_packets`, `total_bytes`, packet length stats, TCP flag counts, and IAT stats) without an `external_flow_id`.
+- `detection/rules.py`, `detection/detector.py`, and `detection/alert_manager.py` are currently empty (0 bytes).
+- `ml_models/predict.py` is currently empty (0 bytes), while `ml_models/saved/v2/classes_v2.json` defines 15 CIC-IDS2017 classes (`BENIGN` plus 14 attack classes).
+
+Because upstream schemas are not yet finalized, the contracts below are **provisional and versioned under `/api/v1`**.
+
+---
+
+## 2. Shared Identifiers & Referential Rules
+
+| Identifier | Type | Description |
+|---|---|---|
+| `external_flow_id` | `string \| null` (max 128) | Optional upstream flow identifier. Unique when provided; enables idempotent flow ingestion and detection-to-flow linking. |
+| `external_event_id` | `string \| null` (max 128) | Optional upstream detection event identifier. Unique when provided; enables idempotent detection ingestion. |
+| `flow_id` | `integer \| null` | Internal backend database ID for a `network_flows` row. |
+
+**Flow Reference Rule:**
+If a detection event supplies `flow_id` or `external_flow_id`, the referenced flow must already exist in `network_flows`. Otherwise the backend returns `422 Unprocessable Content`.
+
+---
+
+## 3. Flow Ingestion Contract (`POST /api/v1/flows`)
+
+Accepts a JSON object with `flows: FlowRecordIn[]` (max `MAX_FLOW_BATCH_SIZE`, default `1000`).
+
+### `FlowRecordIn`
+```json
+{
+  "external_flow_id": "flow-20261128-0001",
+  "src_ip": "192.168.1.50",
+  "dst_ip": "192.168.1.10",
+  "src_port": 54321,
+  "dst_port": 22,
+  "protocol": "TCP",
+  "first_seen": "2026-11-28T18:00:00Z",
+  "last_seen": "2026-11-28T18:00:12Z",
+  "packet_count": 42,
+  "byte_count": 5120,
+  "metadata": {
+    "flow_duration": 12.0,
+    "syn_count": 10
+  }
+}
+```
+
+### Mapping Note for `preprocessing/feature_extraction.py`
+When integrating `feature_extraction.py` with this endpoint:
+- `first_seen` = UTC timestamp from `flow_start_time`
+- `last_seen` = `flow_start_time + flow_duration`
+- `packet_count` = `total_packets`
+- `byte_count` = `total_bytes`
+- Remaining statistical columns (e.g., `flow_bytes_per_sec`, `syn_count`, IAT stats) belong in `metadata`.
+
+---
+
+## 4. Rules Detection Contract (`POST /api/v1/detections/rules`)
+
+Accepts `events: RuleDetectionIn[]` (max `MAX_DETECTION_BATCH_SIZE`, default `500`).
+
+```json
+{
+  "events": [
+    {
+      "external_event_id": "rule-evt-001",
+      "external_flow_id": "flow-20261128-0001",
+      "rule_id": "RULE_SSH_BRUTE_FORCE",
+      "rule_name": "SSH Brute Force Attempt",
+      "attack_type": "SSH-Patator",
+      "severity": "high",
+      "classification_result": "rule_match",
+      "is_attack": true,
+      "confidence_score": 0.95,
+      "detected_at": "2026-11-28T18:00:15Z",
+      "description": "Multiple failed SSH connection attempts detected.",
+      "recommended_action": "Investigate source IP and review SSH authentication logs.",
+      "evidence": {
+        "syn_count": 10,
+        "window_seconds": 12
+      }
+    }
+  ]
+}
+```
+
+---
+
+## 5. ML Detection Contract (`POST /api/v1/detections/ml`)
+
+Accepts `events: MLDetectionIn[]` (max `MAX_DETECTION_BATCH_SIZE`, default `500`).
+
+```json
+{
+  "events": [
+    {
+      "external_event_id": "ml-evt-001",
+      "external_flow_id": "flow-20261128-0001",
+      "model_name": "sgd_model_v2",
+      "model_version": "v2",
+      "predicted_class": "SSH-Patator",
+      "attack_type": "SSH-Patator",
+      "classification_result": "attack",
+      "is_attack": true,
+      "severity": "high",
+      "confidence_score": 0.89,
+      "detected_at": "2026-11-28T18:00:16Z",
+      "evidence": {
+        "top_features": ["dst_port", "syn_count"]
+      }
+    }
+  ]
+}
+```
+
+### ML Decision Policy (Provisional)
+- The backend **does not invent ML confidence thresholds or severity mappings**.
+- By default (`ML_REQUIRE_EXPLICIT_DECISION=true`), an ML event generates an alert **only** when `is_attack=true` or `classification_result` is `"attack"` / `"confirmed_attack"` (and `predicted_class` is not `"BENIGN"`).
+- If `is_attack` is `null` and no explicit attack decision is provided, the event is persisted in `detection_events` with `alert_id=null` and no confirmed attack alert is generated.
+- If `severity` is omitted, the resulting alert uses `severity="unknown"`.
+
+---
+
+## 6. Unresolved Integration Questions
+
+1. Will `preprocessing/feature_extraction.py` (or a pipeline orchestrator) generate a deterministic `external_flow_id`?
+2. Which severity scale and mapping will `detection/rules.py` and `ml_models/predict.py` emit?
+3. Will `ml_models/predict.py` emit calibrated probabilities (`confidence_score`) and an explicit `is_attack` boolean, or should the backend apply a team-approved threshold?
+4. Should detections referencing an unknown `external_flow_id` be rejected (`422`, current behavior) or auto-stubbed?
