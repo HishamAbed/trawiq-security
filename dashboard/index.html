@@ -641,13 +641,11 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
       for (const packet of filtered.slice(0,50)) {
         const row = body.insertRow();
         const direction = String(packet.direction || "OBSERVED").toUpperCase();
+        makeCell(row,dateText(packet.timestamp));
         const directionCell = row.insertCell();
         directionCell.textContent = direction;
         directionCell.className = "packet-direction " +
           (direction === "OUTBOUND" ? "out" : direction === "INBOUND" ? "in" : "other");
-        makeCell(row,dateText(packet.timestamp));
-        // Put direction first in the rendered table, matching the table headers.
-        row.insertBefore(directionCell,row.cells[0]);
         makeCell(row,packetEndpoint(packet.src_ip,packet.src_port,packet.src_mac),"ip-cell");
         makeCell(row,packetEndpoint(packet.dst_ip,packet.dst_port,packet.dst_mac),"ip-cell");
         makeCell(row,packet.protocol,"proto");
