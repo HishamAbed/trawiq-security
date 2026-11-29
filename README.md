@@ -118,7 +118,7 @@ python -m detection.detector --pcap data/processed/live_capture.pcap --alerts-js
 
 **Status: V2, V3, and V4 pipelines/artifacts are present; V4 is the selected project model**
 
-The V4 predictor loads its model, scaler, class list, and 69-feature schema once, validates feature names/order and model classes, rejects missing or non-finite input values, and returns the predicted class with available confidence/decision information.
+The V4 predictor loads its model, scaler, class list, and dedicated `feature_schema_v4.json` once, validates feature names/order and model classes, rejects missing or non-finite input values, and returns the predicted class with available confidence/decision information. The legacy V2 schema remains separate.
 
 V4 training uses chunked incremental SGD and selects candidates using validation Macro F1. The final test split is not used for training or candidate selection.
 

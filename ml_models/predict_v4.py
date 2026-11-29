@@ -18,7 +18,7 @@ MODEL_PATH = ARTIFACT_DIR / "sgd_model_v4.pkl"
 SCALER_PATH = ARTIFACT_DIR / "scaler_v4.pkl"
 CLASSES_PATH = ARTIFACT_DIR / "classes_v4.json"
 
-SCHEMA_PATH = ROOT / "ml_models" / "feature_schema_v2.json"
+SCHEMA_PATH = ROOT / "ml_models" / "feature_schema_v4.json"
 
 
 class TrawiqV4Predictor:
