@@ -592,7 +592,7 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     return port === null || port === undefined ? address : address + ":" + port;
   }
   function packetFieldLabel(key) {
-    return String(key).replace(/_/g, " ").replace(/\\b\\w/g, letter => letter.toUpperCase());
+    return String(key).replace(/_/g, " ").replace(/\b\w/g, letter => letter.toUpperCase());
   }
   function showPacketDetails(packet) {
     const dialog = $("packetDetailDialog");
