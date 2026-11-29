@@ -162,6 +162,7 @@ def main(argv=None):
         )
 
     def handle_completed_flow(flow):
+        flow["capture_interface"] = selected.name
         display_completed_flow(flow, predictor, backend_client)
 
     flow_manager = LiveFlowManager(on_flow=handle_completed_flow)
