@@ -148,12 +148,14 @@
       const actions = row.insertCell(); actions.className = "actions";
       const detail = document.createElement("button"); detail.className = "small"; detail.textContent = "Details";
       detail.addEventListener("click", () => showDetails(alert.id));
+      const explain = document.createElement("button"); explain.className = "small"; explain.textContent = "Explain";
+      explain.addEventListener("click", () => explainAlert(alert));
       const status = document.createElement("select"); status.className = "small";
       ["new","investigating","resolved","false_positive"].forEach(value => {
         const option = document.createElement("option"); option.value = value; option.textContent = value.replace("_"," "); option.selected = value === alert.status; status.append(option);
       });
       status.addEventListener("change", () => updateStatus(alert.id, status.value));
-      actions.append(detail, status);
+      actions.append(detail, explain, status);
     }
   }
   async function refresh() {
@@ -184,6 +186,20 @@
       const result = await api("/api/v1/alerts/" + encodeURIComponent(id));
       $("detailBody").textContent = JSON.stringify(result, null, 2);
     } catch (error) { $("detailBody").textContent = error.message; }
+  }
+  async function explainAlert(alert) {
+    $("detailTitle").textContent = "Analyst explanation · Alert #" + alert.id;
+    $("detailBody").textContent = "Generating offline triage guidance…";
+    $("detailDialog").showModal();
+    try {
+      const explanation = await api("/assistant/explain", {
+        method:"POST",
+        body:JSON.stringify(alert)
+      });
+      $("detailBody").textContent = JSON.stringify(explanation, null, 2);
+    } catch (error) {
+      $("detailBody").textContent = error.message;
+    }
   }
   async function updateStatus(id, status) {
     try {
