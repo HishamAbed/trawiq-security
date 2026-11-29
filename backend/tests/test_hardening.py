@@ -40,6 +40,16 @@ import app.db.models  # noqa: F401
 # ---------------------------------------------------------------------------
 
 
+def _production_auth_kwargs() -> dict[str, str]:
+    """Supply the secrets now required by production Settings validation."""
+    return {
+        "admin_username": "test-admin",
+        "admin_password": "test-production-password-123",
+        "session_secret": "s" * 48,
+        "ingest_api_key": "k" * 48,
+    }
+
+
 def _make_flow(db: Session, ext_id: str | None = "flow-x") -> NetworkFlow:
     flow = NetworkFlow(
         external_flow_id=ext_id,
@@ -110,17 +120,18 @@ class TestPostgreSQLUrlValidation:
 
     def test_production_requires_postgresql_via_dialect(self):
         with pytest.raises(ValueError, match="DATABASE_URL must be set"):
-            Settings(app_env="production", database_url=None)
+            Settings(app_env="production", database_url=None, **_production_auth_kwargs())
 
     def test_production_sqlite_rejected(self):
         with pytest.raises(ValueError, match="supported PostgreSQL dialect"):
-            Settings(app_env="production", database_url="sqlite:///./db.sqlite")
+            Settings(app_env="production", database_url="sqlite:///./db.sqlite", **_production_auth_kwargs())
 
     def test_production_valid_postgresql_url_accepted(self):
         # Does not raise; settings creation succeeds.
         s = Settings(
             app_env="production",
             database_url="postgresql+psycopg://u:p@localhost/db",
+            **_production_auth_kwargs(),
         )
         assert s.database_url is not None
 
@@ -128,6 +139,7 @@ class TestPostgreSQLUrlValidation:
         s = Settings(
             app_env="production",
             database_url="postgresql://u:p@localhost/db",
+            **_production_auth_kwargs(),
         )
         assert s.database_url is not None
 
