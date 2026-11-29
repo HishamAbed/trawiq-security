@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#07111e">
+<meta name="theme-color" content="#040a18">
 <meta name="description" content="Secure operator sign-in for TRAWIQ Security SOC">
 <title>Sign in | TRAWIQ Security</title>
 <style>
@@ -15,12 +15,32 @@
 .logo{font-size:22px;font-weight:900;letter-spacing:.14em;position:relative;z-index:1}.logo b{color:var(--cyan)}.brand-copy{position:relative;z-index:1;max-width:380px}.eyebrow{color:var(--cyan);font-size:10px;font-weight:800;letter-spacing:.22em;text-transform:uppercase}.brand-copy h1{font-size:clamp(30px,4vw,48px);line-height:1.08;letter-spacing:-.05em;margin:14px 0}.brand-copy p{color:#9db8c9;max-width:340px;line-height:1.8}.foot{color:#7291a5;font-size:10px;letter-spacing:.12em;position:relative;z-index:1}
 .form-side{padding:clamp(28px,5vw,64px);display:flex;flex-direction:column;justify-content:center}.form-side h2{font-size:25px;margin:0 0 7px}.intro{color:var(--muted);font-size:12px;margin:0 0 32px}.field{display:grid;gap:8px;margin:18px 0}.field label{font-size:11px;color:#b9cedb;font-weight:700}.field input{width:100%;padding:14px 15px;border-radius:10px;border:1px solid var(--line);outline:none;background:#081522;color:var(--text);font:inherit}.field input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #39d9d018}.submit{width:100%;padding:14px;border:0;border-radius:10px;background:var(--cyan);color:#05272a;font-weight:900;font-size:13px;cursor:pointer;margin-top:10px}.submit:disabled{opacity:.6;cursor:wait}.message{min-height:22px;margin:14px 0 0;color:var(--red);font-size:11px}.secure{display:flex;gap:9px;align-items:center;color:#7291a5;font-size:10px;margin-top:30px}.lock{width:27px;height:27px;border-radius:8px;background:#123443;color:var(--cyan);display:grid;place-items:center;font-size:14px}
 @media(max-width:720px){.shell{grid-template-columns:1fr;max-width:480px;min-height:auto}.brand-side{padding:25px 28px;min-height:190px}.brand-copy{margin-top:38px}.brand-copy h1{font-size:28px;margin:7px 0}.brand-copy p,.foot{display:none}.brand-side:before,.brand-side:after{width:220px;height:220px;right:-90px;top:20px}.form-side{padding:32px 28px 38px}.intro{margin-bottom:20px}}
+
+/* TRAWIQ v2 login */
+:root{--bg:#040a18;--panel:#071327;--line:#1f4b80;--text:#e6f1ff;--muted:#8aa3c4;--cyan:#2ee6ff;--red:#ff3b4f}
+body{background:radial-gradient(ellipse at 50% -10%,rgba(30,120,255,.22),transparent 50%),#040a18}
+.shell{border-color:#1a3d6b;background:#061229;box-shadow:0 0 0 1px rgba(46,230,255,.06),0 30px 90px rgba(0,0,0,.6),0 0 40px rgba(30,160,255,.12)}
+.brand-side{background:linear-gradient(150deg,#0b2a55,#050f24 72%)}
+.brand-side:before,.brand-side:after{border-color:rgba(46,230,255,.18)}
+.logo{display:flex;align-items:center;gap:14px}
+.logo-shield{width:46px;height:52px;filter:drop-shadow(0 0 10px rgba(46,230,255,.65))}
+.logo b{color:var(--cyan);text-shadow:0 0 14px rgba(46,230,255,.5)}
+.field input{background:#081a36;border-color:#21497a}
+.field input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(46,230,255,.15)}
+.submit{background:linear-gradient(90deg,#16b6ff,#2ee6ff);color:#02172b;box-shadow:0 0 20px rgba(46,230,255,.35)}
+.lock{background:#0c2a4f;color:var(--cyan)}
 </style>
 </head>
 <body>
 <div class="shell">
 <section class="brand-side">
-<div class="logo">TRAWIQ <b>SECURITY</b></div>
+<div class="logo"><svg class="logo-shield" viewBox="0 0 64 72" aria-hidden="true">
+ <defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ff3ff"/><stop offset="1" stop-color="#1aa7ff"/></linearGradient></defs>
+ <path d="M32 3 6 13v19c0 17 11 29 26 37 15-8 26-20 26-37V13z" fill="#06162b" stroke="url(#lg)" stroke-width="3.2"/>
+ <path d="M22 60c4-12 10-22 24-36" fill="none" stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round"/>
+ <path d="M34 61c2-10 7-19 18-29" fill="none" stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round"/>
+ <path d="M30 56c2-5 4-9 7-13" fill="none" stroke="#c9fbff" stroke-width="1.8" stroke-dasharray="3 4" stroke-linecap="round"/>
+</svg><span>TRAWIQ <b>SECURITY</b></span></div>
 <div class="brand-copy"><div class="eyebrow">Think beyond traffic</div><h1>See threats.<br>Stay ahead.</h1><p>Secure access to your Network Intrusion Detection and Threat Intelligence operations console.</p></div>
 <div class="foot">AI-POWERED NETWORK DEFENSE · SOC CONSOLE</div>
 </section>

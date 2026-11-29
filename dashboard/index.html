@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#07111e">
+<meta name="theme-color" content="#040a18">
 <meta name="description" content="TRAWIQ Security AI-powered network intrusion detection SOC dashboard">
 <title>TRAWIQ Security | AI SOC</title>
 <style>
@@ -215,34 +215,248 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
 @media(max-width:700px){.packet-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.packet-metric strong{font-size:18px}}
 
 
+/* ===================== TRAWIQ v2 — Neon Blue SOC layout ===================== */
+:root{
+ --bg:#040a18;--panel:#071327;--panel2:#0a1a33;--line:#16335a;--line2:#1f4b80;
+ --text:#e6f1ff;--muted:#8aa3c4;--cyan:#22d3ee;--blue:#38bdf8;--accent:#2ee6ff;
+ --green:#22e57a;--amber:#ffb020;--red:#ff3b4f;--radius:14px;
+ --glow:0 0 0 1px rgba(46,230,255,.08),0 0 22px rgba(30,160,255,.10),inset 0 1px 0 rgba(120,200,255,.06);
+}
+body.v2{background:
+  radial-gradient(ellipse at 80% -10%,rgba(30,120,255,.16),transparent 45%),
+  radial-gradient(ellipse at 0% 100%,rgba(0,190,255,.10),transparent 40%),
+  #040a18;color:var(--text);font:14px/1.5 Inter,"Segoe UI",Roboto,Arial,sans-serif}
+
+/* ---------- sidebar ---------- */
+.v2 .sidebar{position:fixed;inset:0 auto 0 0;width:250px;padding:26px 0 0;display:flex;flex-direction:column;overflow:hidden;
+  background:linear-gradient(180deg,#061229 0%,#040b1b 100%);border-right:1px solid #12305a;box-shadow:6px 0 30px rgba(0,0,0,.35)}
+.v2 .side-brand{display:flex;flex-direction:column;align-items:center;text-align:center;border:0;padding:0 16px 26px;margin:0}
+.v2 .logo-shield{width:70px;height:80px;filter:drop-shadow(0 0 10px rgba(46,230,255,.65))}
+.v2 .side-brand .brand{margin-top:10px;font-size:22px;line-height:1.1;font-weight:900;letter-spacing:.04em;color:#fff}
+.v2 .side-brand .tagline{margin-top:6px;font-size:12px;letter-spacing:.02em;color:#c7d8ef;text-transform:none}
+.v2 .side-nav{display:grid;gap:4px;padding:0 0;margin:0}
+.v2 .side-nav a{display:flex;align-items:center;gap:14px;padding:11px 22px;border:0;border-radius:0;color:#b6c8e2;font-size:14px;font-weight:600;text-decoration:none;position:relative;transition:.15s}
+.v2 .side-nav a .ico{width:20px;height:20px;color:#8fb4dc}
+.v2 .side-nav a:hover{background:rgba(30,110,200,.12);color:#fff}
+.v2 .side-nav a.active{background:linear-gradient(90deg,rgba(34,211,238,.22),rgba(34,211,238,.04) 85%);color:#fff;box-shadow:none}
+.v2 .side-nav a.active:before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:3px;background:var(--accent);box-shadow:0 0 12px var(--accent)}
+.v2 .side-nav a.active .ico{color:var(--accent)}
+.v2 .sidebar-foot{margin:auto 16px 0;position:relative;z-index:2;padding:11px 13px;border:1px solid #17375f;border-radius:12px;background:rgba(6,20,44,.85)}
+.v2 .sidebar-foot strong{font-size:11px;letter-spacing:.06em}.v2 .sidebar-foot span{display:block;font-size:10px;color:var(--muted);margin-top:3px}
+.v2 .skyline{display:block;width:100%;height:150px;margin-top:-30px;flex:0 0 auto}
+.v2 .skyline rect{fill:#0b3f7a;opacity:.55;filter:drop-shadow(0 0 4px #1e90ff)}
+.v2 .skyline rect:nth-child(3n){fill:#1166c8;opacity:.75}
+.v2 .skyline .circuit{fill:none;stroke:#1a6fd0;stroke-width:1.2;opacity:.6}
+
+/* ---------- header ---------- */
+.v2 header{margin-left:250px;height:auto;min-height:96px;padding:22px 34px 10px;display:flex;align-items:flex-start;justify-content:space-between;gap:18px;
+  background:transparent;border:0;position:relative;backdrop-filter:none}
+.v2 .head-title{font-size:30px;font-weight:800;letter-spacing:-.01em;margin:0;color:#fff}
+.v2 .head-sub{font-size:16px;color:#c6d6ea;letter-spacing:0;margin-top:2px}
+.v2 .head-right{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-end;font-size:13px;color:#c9d8ec;padding-top:6px}
+.v2 .sys-state{display:inline-flex;align-items:center;color:var(--green);font-weight:600}
+.v2 .live-dot{width:9px;height:9px;margin-right:9px;background:var(--amber);box-shadow:0 0 10px currentColor}
+.v2 .live-dot.on{background:var(--green);color:var(--green)}
+.v2 .head-sep{width:1px;height:20px;background:#244469}
+.v2 .clock{font-variant-numeric:tabular-nums}
+.v2 .avatar{list-style:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+  background:radial-gradient(circle at 50% 35%,#1d4e8a,#0b2346);border:1px solid #2b6ab0;box-shadow:0 0 14px rgba(56,189,248,.35)}
+.v2 .avatar::-webkit-details-marker{display:none}
+.v2 .avatar svg{width:20px;height:20px;fill:#dbeafe;stroke:none}
+.v2 .user-menu{position:relative}
+.v2 .user-pop{position:absolute;right:0;top:calc(100% + 10px);width:230px;padding:14px;display:grid;gap:10px;z-index:90;
+  background:#081a36;border:1px solid #20497c;border-radius:12px;box-shadow:0 22px 50px rgba(0,0,0,.6)}
+.v2 .user-pop label{display:grid;gap:5px;color:var(--muted);font-size:11px}
+.v2 .user-pop select,.v2 .user-pop button{width:100%;min-width:0}
+.v2 .state-pill{font-size:9.5px}
+.v2 .sensor-summary{max-width:230px}
+
+/* ---------- layout ---------- */
+.v2 main{margin-left:250px;padding:6px 34px 60px;max-width:none}
+.v2 #status{margin:0 0 16px;padding:8px 12px;font-size:11.5px;border-radius:10px;background:rgba(7,20,40,.7);border:1px solid #17375f;color:var(--muted)}
+.v2 #status.ok{border-color:#155e3b;color:#6ee7a8}.v2 #status.error{border-color:#7a2433;color:#ff8f9c}
+
+.v2 .card,.v2 .panel,.v2 .kpi{background:linear-gradient(160deg,rgba(12,32,64,.92),rgba(6,17,36,.95));border:1px solid #1a3d6b;border-radius:var(--radius);box-shadow:var(--glow)}
+.v2 .card{padding:18px 20px;position:relative;overflow:hidden}
+.v2 .card-head,.v2 .panel-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.v2 .card-head h2,.v2 .panel h2{font-size:15px;font-weight:800;letter-spacing:.02em;color:#fff;margin:0}
+.v2 .card-head .ico{width:24px;height:24px;color:var(--accent);flex:0 0 24px;filter:drop-shadow(0 0 6px rgba(46,230,255,.6))}
+.v2 .card-head .ico.red{color:var(--red);filter:drop-shadow(0 0 6px rgba(255,59,79,.6))}
+
+/* KPI cards */
+.v2 .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.v2 .kpi{position:relative;display:flex;align-items:center;gap:20px;min-height:112px;padding:18px 22px;overflow:hidden}
+.v2 .kpi-icon{width:58px;height:58px;flex:0 0 58px}
+.v2 .kpi-icon svg{width:100%;height:100%}
+.v2 .kpi-label{font-size:12.5px;font-weight:700;letter-spacing:.03em;color:#dbe7f7}
+.v2 .kpi-value{font-size:36px;font-weight:800;line-height:1.1;margin-top:2px;color:#fff;font-variant-numeric:tabular-nums}
+.v2 .kpi-foot{font-size:10.5px;color:var(--muted)}
+.v2 .spark{position:absolute;right:16px;bottom:18px;width:34%;height:34px;overflow:visible}
+.v2 .spark polyline{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.v2 .k-cyan .kpi-icon{color:var(--accent);filter:drop-shadow(0 0 10px rgba(46,230,255,.7))}.v2 .k-cyan .spark polyline{stroke:#22d3ee;filter:drop-shadow(0 0 4px #22d3ee)}
+.v2 .k-red{border-color:#5a2236;background:linear-gradient(160deg,rgba(60,16,32,.75),rgba(16,10,26,.95))}
+.v2 .k-red .kpi-icon{color:var(--red);filter:drop-shadow(0 0 12px rgba(255,59,79,.75))}.v2 .k-red .spark polyline{stroke:#ff3b4f;filter:drop-shadow(0 0 4px #ff3b4f)}
+.v2 .k-green .kpi-icon{color:var(--green);filter:drop-shadow(0 0 12px rgba(34,229,122,.7))}.v2 .k-green .spark polyline{stroke:#22e57a;filter:drop-shadow(0 0 4px #22e57a)}
+
+.v2 .mini-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:12px 0 16px}
+.v2 .mini-stats div{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border:1px solid #142f53;border-radius:10px;background:rgba(6,18,38,.6);font-size:11.5px;color:var(--muted)}
+.v2 .mini-stats strong{color:#fff;font-size:15px}
+
+.v2 .row-3{display:grid;grid-template-columns:1fr 1.05fr 1.25fr;gap:16px;margin-bottom:16px}
+.v2 .row-2{display:grid;grid-template-columns:1.75fr 1fr;gap:16px;align-items:stretch}
+
+/* Gauges */
+.v2 .gauges2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
+.v2 .gauge2{position:relative;text-align:center}
+.v2 .gauge2 svg{width:100%;max-width:150px;display:block;margin:0 auto}
+.v2 .g-track,.v2 .g-arc{fill:none;stroke-width:9;stroke-linecap:round;transform:rotate(135deg);transform-origin:50px 50px;stroke-dasharray:188.5 251.3}
+.v2 .g-track{stroke:#2a3f5e}
+.v2 .g-arc{stroke:var(--accent);stroke-dashoffset:188.5;transition:stroke-dashoffset .9s ease,stroke .3s;filter:drop-shadow(0 0 5px currentColor)}
+.v2 .g-value{position:absolute;left:0;right:0;top:34%;font-size:26px;font-weight:800;color:#e9f2ff}
+.v2 .g-label{font-size:13px;color:#c9d8ec;margin-top:-6px}
+
+/* AI engine */
+.v2 .ai-visual{position:relative;height:130px;margin:0 -20px;display:grid;place-items:center}
+.v2 .waves{position:absolute;inset:0;width:100%;height:100%}
+.v2 .waves path{fill:none;stroke-width:2.2;stroke:#22d3ee;filter:drop-shadow(0 0 5px #22d3ee);animation:wave 3.2s linear infinite}
+.v2 .waves .w2{stroke:#1d8bff;opacity:.6;animation-duration:4.5s}
+@keyframes wave{to{transform:translateX(-100px)}}
+.v2 .brain{position:relative;width:118px;height:98px;color:#7ff0ff;filter:drop-shadow(0 0 10px rgba(46,230,255,.9));background:radial-gradient(circle,rgba(4,12,28,.95) 45%,transparent 72%);border-radius:50%}
+.v2 .ai-pill{display:flex;align-items:center;justify-content:center;gap:9px;width:max-content;max-width:100%;margin:6px auto 0;padding:7px 18px;border-radius:999px;
+  border:1px solid #1f8f52;background:rgba(10,60,34,.55);font-size:11.5px;font-weight:800;letter-spacing:.04em;box-shadow:0 0 16px rgba(34,229,122,.25)}
+.v2 .ai-pill .check{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--green);color:#03170b;font-size:11px}
+.v2 #mlState{color:var(--green)}
+.v2 .ai-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.v2 .ai-stats div{text-align:center;padding:7px;border:1px solid #143159;border-radius:9px;background:rgba(5,15,32,.6)}
+.v2 .ai-stats strong{display:block;font-size:15px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v2 .ai-stats span{font-size:9.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+
+/* Topology */
+.v2 .topology{width:100%;height:auto;display:block}
+.v2 .t-link{stroke:#2a9fd8;stroke-width:1.6;stroke-dasharray:3 6;animation:tdash 3s linear infinite}
+@keyframes tdash{to{stroke-dashoffset:-36}}
+.v2 .t-dot{fill:#7ff0ff;filter:drop-shadow(0 0 3px #22d3ee)}
+.v2 .t-node{fill:none;stroke:#5cc8ff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px rgba(56,189,248,.8))}
+.v2 .t-halo{fill:rgba(34,211,238,.06);stroke:rgba(46,230,255,.35);stroke-width:1;animation:halo 2.6s ease-in-out infinite}
+@keyframes halo{50%{r:52px;stroke-opacity:.1}}
+.v2 .top-ips{margin-top:6px;border-top:1px solid #15335a;padding-top:10px}
+.v2 .top-ips-title{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.v2 .top-ips .top-list.empty{padding:4px;text-align:left;font-size:11px}
+.v2 .top-row{grid-template-columns:120px 1fr 30px}
+.v2 .top-bar i{background:linear-gradient(90deg,#1d8bff,var(--accent))}
+
+/* Live packet monitor (re-used markup) */
+.v2 #liveMonitor{margin:0;padding:18px 20px}
+.v2 #liveMonitor .panel-head{flex-wrap:wrap}
+.v2 #liveMonitor .panel-head>div:first-child h2:before{content:"";display:inline-block;width:20px;height:14px;margin-right:10px;vertical-align:-1px;
+  background:linear-gradient(var(--accent),var(--accent)) no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 16'%3E%3Cpath d='M1 8h5l3-6 5 12 3-6h6' fill='none' stroke='black' stroke-width='2.4'/%3E%3C/svg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 16'%3E%3Cpath d='M1 8h5l3-6 5 12 3-6h6' fill='none' stroke='black' stroke-width='2.4'/%3E%3C/svg%3E") center/contain no-repeat}
+.v2 #liveMonitor .packet-metrics{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.v2 .packet-metric{background:rgba(5,15,32,.6);border-color:#143159}
+.v2 .table-wrap{border-color:#163a66;border-radius:10px;background:rgba(3,10,22,.45)}
+.v2 th{background:rgba(9,24,48,.9);color:#c4d4ea;font-size:10.5px;letter-spacing:.06em}
+.v2 td{color:#d6e4f5;border-bottom-color:#12294a}
+.v2 tbody tr:hover{background:rgba(30,110,200,.10)}
+.v2 .ip-cell{color:#8fd8ff}
+.v2 .proto{background:#0d2f52;color:#7ff0ff}
+
+/* Recent alerts */
+.v2 .recent-card{display:flex;flex-direction:column}
+.v2 .view-all{margin-left:auto;color:var(--blue);font-size:12.5px;font-weight:600;text-decoration:none}
+.v2 .view-all:hover{text-decoration:underline}
+.v2 .recent-list{flex:1;display:flex;flex-direction:column;gap:8px}
+.v2 .recent-empty{flex:1;display:grid;place-items:center;align-content:center;gap:12px;color:#c7d6ea;font-size:14px;min-height:200px}
+.v2 .recent-empty svg{width:64px;height:64px;color:#6f88a8}
+.v2 .recent-item{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid #173a64;border-radius:10px;background:rgba(5,15,32,.6);text-decoration:none;color:inherit}
+.v2 .recent-item:hover{border-color:#2a64a6}
+.v2 .recent-item .r-title{font-weight:700;font-size:12.5px;color:#fff}
+.v2 .recent-item .r-meta{font-size:10.5px;color:var(--muted);font-family:ui-monospace,Consolas,monospace}
+.v2 .recent-item time{font-size:10px;color:var(--muted)}
+
+/* Lower sections & controls */
+.v2 .section{scroll-margin-top:20px}
+.v2 main>.panel.section{margin-top:16px;padding:18px 20px}
+.v2 .sub{color:var(--muted)}
+.v2 .capture-tag{color:var(--accent);border-color:#1d4e80;background:rgba(10,40,75,.6)}
+.v2 input,.v2 select,.v2 button{border-color:#21497a;background:#0a1d3a;color:var(--text)}
+.v2 input:focus,.v2 select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(46,230,255,.15)}
+.v2 button.primary{background:linear-gradient(90deg,#16b6ff,#2ee6ff);border-color:#2ee6ff;color:#02172b;box-shadow:0 0 16px rgba(46,230,255,.35)}
+.v2 button.ghost{background:#0c2142}
+.v2 .state-pill.live,.v2 .sensor-summary.online{border-color:#1f8f52;color:#6ef0a6;background:rgba(10,60,34,.55)}
+.v2 .state-pill.idle,.v2 .sensor-summary.pending{border-color:#7a5a1c;color:#ffc85c;background:rgba(50,36,10,.6)}
+.v2 .state-pill.offline,.v2 .sensor-summary.offline{border-color:#7a2433;color:#ff8f9c;background:rgba(55,14,24,.6)}
+/* severity — distinct from brand colour */
+.v2 .pill.severity-critical{background:#ff3b4f;border-color:#ff3b4f;color:#fff;box-shadow:0 0 12px rgba(255,59,79,.55)}
+.v2 .pill.severity-high{background:#3a1d0a;border-color:#ff8a3d;color:#ffa463}
+.v2 .pill.severity-medium{background:#33270a;border-color:#ffb020;color:#ffd06a}
+.v2 .pill.severity-low{background:#0d2a40;border-color:#38bdf8;color:#8fd8ff}
+.v2 .sensor-popover{background:#081a36;border-color:#20497c}
+.v2 dialog{background:#081a36;border-color:#20497c}
+::selection{background:#2ee6ff;color:#02172b}
+
+/* ---------- responsive ---------- */
+@media(max-width:1350px){.v2 .row-3{grid-template-columns:1fr 1fr}.v2 .row-3>.card:last-child{grid-column:1/-1}.v2 .row-2{grid-template-columns:1fr}}
+@media(max-width:1100px){.v2 .kpi-grid,.v2 .mini-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){
+ .v2 .sidebar{position:sticky;top:0;inset:auto;width:100%;height:auto;flex-direction:row;align-items:center;padding:8px 12px;z-index:50;border-right:0;border-bottom:1px solid #12305a}
+ .v2 .side-brand{flex-direction:row;gap:8px;padding:0 10px 0 0}.v2 .logo-shield{width:34px;height:40px}
+ .v2 .side-brand .brand{margin:0;font-size:13px}.v2 .side-brand .tagline,.v2 .sidebar-foot,.v2 .skyline{display:none}
+ .v2 .side-nav{display:flex;overflow-x:auto}.v2 .side-nav a{white-space:nowrap;padding:8px 12px;font-size:12px}
+ .v2 header,.v2 main{margin-left:0}.v2 header{padding:16px}.v2 main{padding:6px 14px 40px}
+ .v2 .row-3{grid-template-columns:1fr}.v2 .packet-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:560px){.v2 .kpi-grid,.v2 .mini-stats{grid-template-columns:1fr}.v2 .head-title{font-size:23px}}
+
+/* v2 fixes */
+.v2 .kpi-foot{display:none}
+.v2 .kpi-body{position:relative;z-index:1}
+.v2 .spark{right:18px;bottom:auto;top:50%;transform:translateY(-10%);width:30%;height:30px}
+.v2 .kpi-grid{margin-bottom:16px}
+.v2 .row-2>*,.v2 .row-3>*{min-width:0}
+.v2 .mini-stats.in-card{grid-template-columns:1fr 1fr;gap:8px;margin:16px 0 0}
+.v2 .mini-stats.in-card div{padding:7px 11px;font-size:11px}
+.v2 #liveMonitor .packet-metric{padding:9px 10px}
+.v2 #liveMonitor .packet-metric span{font-size:8.5px}
+.v2 #liveMonitor .packet-metric strong{font-size:17px;margin:4px 0 2px}
+.v2 #liveMonitor .packet-metric small{font-size:9px}
+@media(max-width:900px){.v2 header{flex-direction:column;align-items:stretch;gap:10px}.v2 .head-right{justify-content:flex-start;gap:9px;padding:0}.v2 .head-sep{display:none}.v2 .clock{font-size:11px;color:var(--muted)}.v2 .user-menu{margin-left:auto}}
+
 </style>
-<body>
+<body class="v2">
 <aside class="sidebar" aria-label="Main navigation">
   <div class="side-brand">
-    <div><div class="brand">TRAWIQ <b>SECURITY</b></div><div class="tagline">THINK BEYOND TRAFFIC</div></div>
+    <svg class="logo-shield" viewBox="0 0 64 72" aria-hidden="true">
+ <defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ff3ff"/><stop offset="1" stop-color="#1aa7ff"/></linearGradient></defs>
+ <path d="M32 3 6 13v19c0 17 11 29 26 37 15-8 26-20 26-37V13z" fill="#06162b" stroke="url(#lg)" stroke-width="3.2"/>
+ <path d="M22 60c4-12 10-22 24-36" fill="none" stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round"/>
+ <path d="M34 61c2-10 7-19 18-29" fill="none" stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round"/>
+ <path d="M30 56c2-5 4-9 7-13" fill="none" stroke="#c9fbff" stroke-width="1.8" stroke-dasharray="3 4" stroke-linecap="round"/>
+</svg>
+    <div class="brand">TRAWIQ<br>SECURITY</div>
+    <div class="tagline">Think Beyond Traffic</div>
   </div>
-  <div class="side-label">WORKSPACE</div>
   <nav class="side-nav">
-    <a class="active" href="#overview"><span class="nav-icon">◫</span> Overview</a>
+    <a class="active" href="#overview"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg> Overview</a>
+    <a href="#traffic"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V12M10 20V6M15 20v-9M20 20V4"/></svg> Live Traffic</a>
+    <a href="#liveMonitor"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="M8 20h8M12 16v4M8 9h3M13 9h3"/></svg> Live Packets</a>
+    <a href="#alerts"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg> Detection Alerts</a>
+    <a href="#detections"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg> AI Detections</a>
+    <a href="#hunt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg> Threat Hunt</a>
+    <a href="#actions"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg> Actions</a>
   </nav>
-  <div class="side-label">INVESTIGATE</div>
-  <nav class="side-nav">
-    <a href="#alerts"><span class="nav-icon">⚑</span> Alerts</a>
-    <a href="#detections"><span class="nav-icon">✳</span> Detections</a>
-    <a href="#liveMonitor"><span class="nav-icon">⌁</span> Live Packets</a>
-    <a href="#traffic"><span class="nav-icon">⇄</span> Live Flows</a>
-    <a href="#hunt"><span class="nav-icon">⌕</span> Threat Hunt</a>
-  </nav>
-  <div class="side-label">RESPOND</div>
-  <nav class="side-nav">
-    <a href="#actions"><span class="nav-icon">⚡</span> Actions</a>
-  </nav>
-  <div class="sidebar-foot"><strong>TRAWIQ NIDS · V4</strong><span>Machine-learning assisted network detection · experimental model</span></div>
+  <div class="sidebar-foot"><strong>TRAWIQ NIDS · V4</strong><span>ML-assisted network detection</span></div>
+  <svg class="skyline" viewBox="0 0 250 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path class="circuit" d="M0 40h40l20 20h50M250 30h-50l-20 20h-40M0 80h25l15 15h30"/><rect x="4" y="112" width="14" height="38"/><rect x="20" y="90" width="10" height="60"/><rect x="32" y="104" width="16" height="46"/><rect x="50" y="68" width="12" height="82"/><rect x="64" y="96" width="18" height="54"/><rect x="84" y="54" width="10" height="96"/><rect x="96" y="80" width="14" height="70"/><rect x="112" y="106" width="20" height="44"/><rect x="134" y="62" width="12" height="88"/><rect x="148" y="88" width="16" height="62"/><rect x="166" y="46" width="10" height="104"/><rect x="178" y="92" width="18" height="58"/><rect x="198" y="74" width="12" height="76"/><rect x="212" y="102" width="16" height="48"/><rect x="230" y="84" width="18" height="66"/></svg>
 </aside>
 
 <header>
-  <div><div class="head-title">SECURITY OPERATIONS CENTER</div><div class="head-sub">NETWORK VISIBILITY · DETECTION · RESPONSE</div></div>
+  <div class="head-left">
+    <h1 class="head-title">Network Security Overview</h1>
+    <div class="head-sub">Network visibility and threat detection</div>
+  </div>
   <div class="head-right">
+    <span class="sys-state"><i class="live-dot" id="liveDot"></i><span id="headerState">CONNECTING</span></span>
+    <span class="head-sep"></span>
+    <span class="clock" id="v2Clock">—</span>
+    <span class="head-sep"></span>
     <span class="state-pill idle" id="feedPill">WAITING FOR FLOWS</span>
     <details class="sensor-picker" id="sensorPicker">
       <summary class="state-pill offline sensor-summary" id="sensorSummary"><span id="sensorSummaryText">NO SENSOR REGISTERED</span></summary>
@@ -254,32 +468,99 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
         <button id="applyInterface" class="primary sensor-apply" type="button" disabled>Apply capture interface</button>
       </div>
     </details>
-    <span><i class="live-dot" id="liveDot"></i><span id="headerState">CONNECTING</span></span>
-    <button id="logoutButton" class="small" type="button">Sign out ↗</button>
+    <details class="user-menu">
+      <summary class="avatar" title="Account"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></summary>
+      <div class="user-pop">
+        <label>Auto refresh<select id="autoRefresh"><option value="15" selected>Every 15 seconds</option><option value="30">Every 30 seconds</option><option value="60">Every minute</option><option value="0">Off</option></select></label>
+        <button class="primary" id="refresh" type="button">Refresh telemetry ↻</button>
+        <button id="logoutButton" class="ghost" type="button">Sign out ↗</button>
+      </div>
+    </details>
   </div>
 </header>
 
 <main>
-  <section class="page-hero section" id="overview">
-    <div><div class="eyebrow">TRAWIQ SECURITY / OVERVIEW</div><h1>Threat Intelligence Overview</h1><div class="sub">Live network activity, machine-learning predictions and analyst response in one workspace.</div></div>
-    <div class="toolbar">
-      <label>Auto refresh<select id="autoRefresh"><option value="15" selected>Every 15 seconds</option><option value="30">Every 30 seconds</option><option value="60">Every minute</option><option value="0">Off</option></select></label>
-      <button class="primary" id="refresh">Refresh telemetry ↻</button>
+  <section id="overview" class="section">
+    <div id="status" class="status">Connecting to TRAWIQ backend…</div>
+
+    <div class="kpi-grid" aria-label="Key metrics">
+      <div class="kpi k-cyan">
+  <div class="kpi-icon"><svg viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M8 30 24 38l16-8"/><path d="M8 23 24 31l16-8"/><path d="M8 16 24 8l16 8-16 8z" fill="currentColor" fill-opacity=".25"/></g></svg></div>
+  <div class="kpi-body"><div class="kpi-label">PACKETS</div><div class="kpi-value" id="v2Packets">—</div><div class="kpi-foot">Captured this session</div></div>
+  <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none"><polyline data-spark="v2Packets" points="0,26 100,26"/></svg>
+</div>
+      <div class="kpi k-cyan">
+  <div class="kpi-icon"><svg viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="24" cy="10" r="5"/><circle cx="10" cy="36" r="5"/><circle cx="38" cy="36" r="5"/><path d="M21 15 13 31M27 15l8 16M15 36h18"/></g></svg></div>
+  <div class="kpi-body"><div class="kpi-label">FLOWS</div><div class="kpi-value" id="totalFlows">—</div><div class="kpi-foot">Persisted flow records</div></div>
+  <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none"><polyline data-spark="totalFlows" points="0,26 100,26"/></svg>
+</div>
+      <div class="kpi k-red">
+  <div class="kpi-icon"><svg viewBox="0 0 48 48"><path d="M24 4 7 10v12c0 11 7 19 17 23 10-4 17-12 17-23V10z" fill="currentColor"/><path d="M24 14v13M24 33v.5" stroke="#1a0508" stroke-width="4" stroke-linecap="round"/></svg></div>
+  <div class="kpi-body"><div class="kpi-label">ALERTS</div><div class="kpi-value" id="totalAlerts">—</div><div class="kpi-foot">All recorded alerts</div></div>
+  <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none"><polyline data-spark="totalAlerts" points="0,26 100,26"/></svg>
+</div>
+      <div class="kpi k-green">
+  <div class="kpi-icon"><svg viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M24 18 16 44M24 18l8 26M19 34h10M18 40h12"/><circle cx="24" cy="15" r="3" fill="currentColor"/><path d="M17 9a10 10 0 0 0 0 12M31 9a10 10 0 0 1 0 12M12 5a16 16 0 0 0 0 20M36 5a16 16 0 0 1 0 20"/></g></svg></div>
+  <div class="kpi-body"><div class="kpi-label">ACTIVE SENSORS</div><div class="kpi-value" id="v2Sensors">—</div><div class="kpi-foot">Heartbeat in last 30 s</div></div>
+  <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none"><polyline data-spark="v2Sensors" points="0,26 100,26"/></svg>
+</div>
     </div>
-  </section>
 
-  <div id="status" class="status">Connecting to TRAWIQ backend…</div>
 
-  <section class="stat-grid" aria-label="Security overview metrics">
-    <div class="metric"><div class="metric-label">TOTAL ALERTS</div><div class="metric-value" id="totalAlerts">—</div><div class="metric-foot">All recorded security alerts</div></div>
-    <div class="metric"><div class="metric-label">OPEN ALERTS</div><div class="metric-value" id="newAlerts">—</div><div class="metric-foot">Require analyst attention</div></div>
-    <div class="metric"><div class="metric-label">NETWORK FLOWS</div><div class="metric-value" id="totalFlows">—</div><div class="metric-foot">Persisted flow records</div></div>
-    <div class="metric"><div class="metric-label">OBSERVED IPs</div><div class="metric-value" id="uniqueIps">—</div><div class="metric-foot">Unique endpoints in recent flows</div></div>
-    <div class="metric"><div class="metric-label">ML PREDICTIONS</div><div class="metric-value" id="mlPredictions">—</div><div class="metric-foot">ML events in the latest activity window</div></div>
-    <div class="metric"><div class="metric-label">ALERTS · LAST 24H</div><div class="metric-value" id="alerts24h">—</div><div class="metric-foot">Newly recorded in 24 hours</div></div>
-  </section>
+    <div class="row-3">
+      <article class="card">
+        <div class="card-head"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h4l3-7 4 14 3-7h6"/></svg><h2>NETWORK HEALTH</h2></div>
+        <div class="gauges2"><div class="gauge2">
+  <svg viewBox="0 0 100 100"><circle class="g-track" cx="50" cy="50" r="40"/><circle class="g-arc" id="v2TrafficArc" cx="50" cy="50" r="40"/></svg>
+  <div class="g-value" id="v2TrafficValue">N/A</div>
+  <div class="g-label">Traffic Health</div>
+</div><div class="gauge2">
+  <svg viewBox="0 0 100 100"><circle class="g-track" cx="50" cy="50" r="40"/><circle class="g-arc" id="v2SystemArc" cx="50" cy="50" r="40"/></svg>
+  <div class="g-value" id="v2SystemValue">N/A</div>
+  <div class="g-label">System Health</div>
+</div></div>
+    <div class="mini-stats in-card">
+      <div><span>Open alerts</span><strong id="newAlerts">—</strong></div>
+      <div><span>Alerts · 24h</span><strong id="alerts24h">—</strong></div>
+      <div><span>Observed IPs</span><strong id="uniqueIps">—</strong></div>
+      <div><span>ML predictions</span><strong id="mlPredictions">—</strong></div>
+    </div>
 
-  <section class="panel section" id="liveMonitor">
+      </article>
+
+      <article class="card ai-card">
+        <div class="card-head"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg><h2>AI DETECTION ENGINE</h2></div>
+        <div class="ai-visual"><svg class="waves" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
+ <path class="w1" d="M0 50 Q25 10 50 50 T100 50 T150 50 T200 50 T250 50 T300 50 T350 50 T400 50 T450 50 T500 50"/>
+ <path class="w2" d="M0 50 Q25 80 50 50 T100 50 T150 50 T200 50 T250 50 T300 50 T350 50 T400 50 T450 50 T500 50"/></svg><svg class="brain" viewBox="0 0 120 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M58 14c-6-6-18-5-21 3-9-1-15 7-12 15-8 4-8 15-1 19-3 8 3 16 11 15 2 8 13 11 19 5 2 2 3 3 4 3V14z"/>
+ <path d="M62 14c6-6 18-5 21 3 9-1 15 7 12 15 8 4 8 15 1 19 3 8-3 16-11 15-2 8-13 11-19 5-2 2-3 3-4 3V14z"/>
+ <path d="M58 32H45l-6-6M58 50H40M58 66H47l-6 6M62 32h13l6-6M62 50h18M62 66h11l6 6"/></g>
+ <g fill="currentColor"><circle cx="39" cy="26" r="3.4"/><circle cx="40" cy="50" r="3.4"/><circle cx="41" cy="72" r="3.4"/><circle cx="81" cy="26" r="3.4"/><circle cx="80" cy="50" r="3.4"/><circle cx="79" cy="72" r="3.4"/></g></svg></div>
+        <div class="ai-pill"><span class="check">✓</span><span id="mlState">WAITING FOR ML EVENTS</span></div>
+        <div class="ai-stats">
+          <div><strong id="mlEventTotal">—</strong><span>ML events</span></div>
+          <div><strong id="ruleEventTotal">—</strong><span>Rule events</span></div>
+          <div><strong id="lastMlClass">—</strong><span>Latest class</span></div>
+        </div>
+        <div class="engine-note" id="mlNote" hidden></div>
+      </article>
+
+      <article class="card">
+        <div class="card-head"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M11 7.3 6.2 16.8M13 7.3l4.8 9.5M7.5 19h9"/></svg><h2>LIVE NETWORK TOPOLOGY</h2></div>
+        <svg class="topology" viewBox="0 0 400 210" aria-hidden="true"><line class="t-link" x1="200" y1="105" x2="70" y2="45"/><circle class="t-dot" cx="135.0" cy="75.0" r="2.6"/><line class="t-link" x1="200" y1="105" x2="52" y2="110"/><circle class="t-dot" cx="126.0" cy="107.5" r="2.6"/><line class="t-link" x1="200" y1="105" x2="92" y2="170"/><circle class="t-dot" cx="146.0" cy="137.5" r="2.6"/><line class="t-link" x1="200" y1="105" x2="330" y2="40"/><circle class="t-dot" cx="265.0" cy="72.5" r="2.6"/><line class="t-link" x1="200" y1="105" x2="352" y2="110"/><circle class="t-dot" cx="276.0" cy="107.5" r="2.6"/><line class="t-link" x1="200" y1="105" x2="318" y2="175"/><circle class="t-dot" cx="259.0" cy="140.0" r="2.6"/><g class="t-node" transform="translate(70 45)"><rect x="-14" y="-11" width="28" height="18" rx="2"/><path d="M-18 11h36"/></g><g class="t-node" transform="translate(52 110)"><rect x="-14" y="-11" width="28" height="18" rx="2"/><path d="M-18 11h36"/></g><g class="t-node" transform="translate(92 170)"><rect x="-13" y="-12" width="26" height="18" rx="2"/><path d="M-5 12h10M0 6v6"/></g><g class="t-node" transform="translate(330 40)"><rect x="-11" y="-14" width="22" height="8" rx="2"/><rect x="-11" y="-4" width="22" height="8" rx="2"/><rect x="-11" y="6" width="22" height="8" rx="2"/></g><g class="t-node" transform="translate(352 110)"><path d="M-12 8h24a8 8 0 0 0 0-16 11 11 0 0 0-21-2 8 8 0 0 0-3 18z"/></g><g class="t-node" transform="translate(318 175)"><circle r="13"/><path d="M-13 0h26M0-13c-7 8-7 18 0 26M0-13c7 8 7 18 0 26"/></g><circle class="t-halo" cx="200" cy="105" r="46"/><g transform="translate(168 64) scale(1)"><svg width="64" height="80" viewBox="0 0 64 72" aria-hidden="true">
+ <defs><linearGradient id="lg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ff3ff"/><stop offset="1" stop-color="#1aa7ff"/></linearGradient></defs>
+ <path d="M32 3 6 13v19c0 17 11 29 26 37 15-8 26-20 26-37V13z" fill="#06162b" stroke="url(#lg2)" stroke-width="3.2"/>
+ <path d="M22 60c4-12 10-22 24-36" fill="none" stroke="url(#lg2)" stroke-width="3.2" stroke-linecap="round"/>
+ <path d="M34 61c2-10 7-19 18-29" fill="none" stroke="url(#lg2)" stroke-width="3.2" stroke-linecap="round"/>
+ <path d="M30 56c2-5 4-9 7-13" fill="none" stroke="#c9fbff" stroke-width="1.8" stroke-dasharray="3 4" stroke-linecap="round"/>
+</svg></g></svg>
+        <div class="top-ips"><div class="top-ips-title">Top observed source IPs</div><div id="topIpList" class="top-list empty">Waiting for network flows…</div></div>
+      </article>
+    </div>
+
+    <div class="row-2">
+      <section class="panel section" id="liveMonitor">
     <div class="panel-head section-title">
       <div>
         <h2>LIVE WI-FI / NETWORK PACKET MONITOR</h2>
@@ -322,26 +603,13 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     </div>
     <div class="packet-feed-note">Privacy: the sensor sends packet header metadata only (addresses, ports, protocol, size and time). Packet payload/content is not sent to this feed or stored by this feature. This view shows only traffic visible to the selected network adapter.</div>
   </section>
-
-  <section class="overview-grid">
-    <article class="panel engine-card">
-      <div class="panel-head"><h2>AI / MACHINE LEARNING ENGINE</h2><span class="capture-tag">V4 CLASSIFIER</span></div>
-      <div class="engine-head">
-        <div class="engine-mark">✳</div>
-        <div><div class="engine-name">TRAWIQ ML V4</div><div class="engine-desc">69 input features · 15 classification classes</div></div>
-        <div class="engine-state" id="mlState">WAITING FOR ML EVENTS</div>
-      </div>
-      <div class="engine-stats">
-        <div class="engine-stat"><strong id="mlEventTotal">—</strong><span>ML EVENTS RECEIVED</span></div>
-        <div class="engine-stat"><strong id="ruleEventTotal">—</strong><span>RULE EVENTS RECEIVED</span></div>
-        <div class="engine-stat"><strong id="lastMlClass">—</strong><span>LATEST ML CLASS</span></div>
-      </div>
-      <div class="engine-note" id="mlNote">The dashboard reports actual ML telemetry received from the sensor. A quiet feed does not prove that the model service is stopped.</div>
-    </article>
-    <article class="panel">
-      <div class="panel-head"><h2>TOP OBSERVED SOURCE IPs</h2><span class="sub">From latest stored flows</span></div>
-      <div id="topIpList" class="top-list empty">Waiting for network flows…</div>
-    </article>
+      <article class="card recent-card">
+        <div class="card-head"><svg class="ico red" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 1 21h22z"/><path d="M12 9v5M12 17v.5" stroke="#1a0508" stroke-width="2.2" stroke-linecap="round"/></svg><h2>RECENT SECURITY ALERTS</h2><a class="view-all" href="#alerts">View All →</a></div>
+        <div id="v2Recent" class="recent-list">
+          <div class="recent-empty"><svg viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="3"><rect x="12" y="8" width="34" height="44" rx="4"/><path d="M20 20h18M20 28h18M20 36h10"/></g><circle cx="46" cy="46" r="10" fill="#22c55e"/><path d="m41 46 4 4 7-8" fill="none" stroke="#04150a" stroke-width="3"/></svg><div>No alerts to display</div></div>
+        </div>
+      </article>
+    </div>
   </section>
 
   <section class="panel section" id="alerts">
@@ -1005,6 +1273,110 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
   refreshLiveSensorTelemetry();
   sensorFeedTimer = setInterval(refreshLiveSensorTelemetry,2000);
   configureTimer();
+})();
+</script>
+<script>
+/* TRAWIQ v2 layout add-on: read-only visual widgets (clock, KPIs, gauges, sparklines, recent alerts). */
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const num = (id) => { const t = ($(id)?.textContent || "").replace(/[^0-9.\-]/g, ""); const n = parseFloat(t); return Number.isFinite(n) ? n : null; };
+  const parseDate = (v) => { if (!v) return null; const r = String(v).trim(); const d = new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(r) ? r : r + "Z"); return isNaN(d) ? null : d; };
+  let onlineSensors = null;
+
+  function clock() {
+    const d = new Date();
+    $("v2Clock").textContent = d.toLocaleDateString(undefined, {weekday:"short", month:"short", day:"numeric", year:"numeric"}) + "   " + d.toLocaleTimeString([], {hour12:false});
+  }
+
+  const GAUGE_LEN = 188.5;
+  function setGauge(id, pct) {
+    const arc = $(id + "Arc"), val = $(id + "Value");
+    if (pct === null) { arc.style.strokeDashoffset = GAUGE_LEN; val.textContent = "N/A"; return; }
+    pct = Math.max(0, Math.min(100, Math.round(pct)));
+    arc.style.strokeDashoffset = GAUGE_LEN * (1 - pct / 100);
+    arc.style.stroke = pct >= 75 ? "var(--accent)" : pct >= 45 ? "var(--amber)" : "var(--red)";
+    val.textContent = pct + "%";
+  }
+
+  const history = {};
+  function spark(id) {
+    const v = num(id); if (v === null) return;
+    const h = history[id] = (history[id] || []); h.push(v); if (h.length > 24) h.shift();
+    const line = document.querySelector('[data-spark="' + id + '"]'); if (!line) return;
+    if (h.length < 2) { line.setAttribute("points", "0,26 100,26"); return; }
+    const min = Math.min(...h), max = Math.max(...h), span = max - min || 1;
+    line.setAttribute("points", h.map((y, i) => (i * 100 / (h.length - 1)).toFixed(1) + "," + (max === min ? 26 : (28 - (y - min) / span * 24)).toFixed(1)).join(" "));
+  }
+
+  function tick() {
+    // KPI mirrors
+    const packets = $("packetTotalCount")?.textContent?.trim();
+    $("v2Packets").textContent = packets && packets !== "—" ? packets : "0";
+    $("v2Sensors").textContent = onlineSensors === null ? "—" : String(onlineSensors);
+    ["v2Packets", "totalFlows", "totalAlerts", "v2Sensors"].forEach(spark);
+
+    // Gauges (derived only from data already on the page)
+    const apiOnline = ($("headerState")?.textContent || "").includes("ONLINE");
+    setGauge("v2System", !apiOnline ? null : onlineSensors > 0 ? 100 : 50);
+    const flows = num("totalFlows"), open = num("newAlerts");
+    setGauge("v2Traffic", flows ? 100 * (1 - Math.min(1, (open || 0) / flows)) : null);
+
+    // AI pill colour follows the engine state text set by the main script
+    const waiting = ($("mlState")?.textContent || "").includes("WAITING");
+    const pill = document.querySelector(".ai-pill");
+    pill.style.borderColor = waiting ? "#7a5a1c" : "#1f8f52";
+    pill.style.background = waiting ? "rgba(50,36,10,.55)" : "rgba(10,60,34,.55)";
+    pill.querySelector(".check").style.background = waiting ? "var(--amber)" : "var(--green)";
+    pill.querySelector(".check").textContent = waiting ? "…" : "✓";
+    $("mlState").style.color = waiting ? "var(--amber)" : "var(--green)";
+  }
+
+  async function getJSON(path) {
+    const r = await fetch(path, {credentials: "same-origin"});
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }
+
+  async function poll() {
+    try {
+      const sensors = await getJSON("/api/v1/sensors");
+      const list = Array.isArray(sensors) ? sensors : (sensors && sensors.items) || [];
+      onlineSensors = list.filter(s => { const d = parseDate(s.last_seen); return d && Math.abs(Date.now() - d) <= 30000; }).length;
+    } catch { onlineSensors = null; }
+    try {
+      const data = await getJSON("/api/v1/alerts?limit=5&sort_by=created_at&sort_order=desc");
+      renderRecent(Array.isArray(data.items) ? data.items : []);
+    } catch {}
+    tick();
+  }
+
+  function renderRecent(items) {
+    const box = $("v2Recent");
+    if (!items.length) return;   // keep the "No alerts to display" placeholder
+    box.replaceChildren();
+    for (const a of items) {
+      const row = document.createElement("a"); row.className = "recent-item"; row.href = "#alerts";
+      const sev = document.createElement("span"); sev.className = "pill severity-" + String(a.severity || "unknown").toLowerCase(); sev.textContent = a.severity || "—";
+      const mid = document.createElement("div");
+      const t = document.createElement("div"); t.className = "r-title"; t.textContent = a.attack_type || "Security alert";
+      const m = document.createElement("div"); m.className = "r-meta"; m.textContent = (a.src_ip || "?") + " → " + (a.dst_ip || "?");
+      mid.append(t, m);
+      const time = document.createElement("time"); const d = parseDate(a.last_seen); time.textContent = d ? d.toLocaleTimeString() : "";
+      row.append(sev, mid, time); box.append(row);
+    }
+  }
+
+  // Sidebar: highlight the section in view
+  const links = [...document.querySelectorAll(".side-nav a")];
+  const io = new IntersectionObserver(entries => entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    links.forEach(l => l.classList.toggle("active", l.getAttribute("href") === "#" + e.target.id));
+  }), {rootMargin: "-30% 0px -60% 0px"});
+  links.forEach(l => { const s = document.querySelector(l.getAttribute("href")); if (s) io.observe(s); });
+
+  clock(); setInterval(clock, 1000);
+  poll(); setInterval(poll, 10000);
+  setInterval(tick, 3000);
 })();
 </script>
 </html>
