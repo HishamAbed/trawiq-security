@@ -215,6 +215,27 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
 @media(max-width:700px){.packet-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.packet-metric strong{font-size:18px}}
 
 
+
+.packet-feed-table tbody tr.packet-row{cursor:pointer;transition:background .14s}
+.packet-feed-table tbody tr.packet-row:hover,.packet-feed-table tbody tr.packet-row:focus{background:#15344a;outline:1px solid #36738a;outline-offset:-1px}
+.packet-inspector{width:min(900px,calc(100% - 24px));max-height:88vh;overflow:auto;background:#0b1726;color:var(--text);border:1px solid #31516a;border-radius:16px;padding:20px}
+.packet-inspector-head{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:-20px;background:#0b1726;padding:4px 0 12px;z-index:2;border-bottom:1px solid #20364d}
+.packet-inspector-sub{color:var(--muted);font-size:10px;margin-top:4px}
+.packet-inspector-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.packet-inspector-stat{background:#102238;border:1px solid #203a52;border-radius:10px;padding:10px;min-width:0}
+.packet-inspector-stat span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.08em}
+.packet-inspector-stat strong{display:block;margin-top:5px;font-size:11px;overflow-wrap:anywhere}
+.packet-layer{border:1px solid #20384f;border-radius:11px;background:#0e1d2d;margin:9px 0;overflow:hidden}
+.packet-layer summary{cursor:pointer;list-style:none;padding:12px 14px;font-weight:850;font-size:11px;letter-spacing:.04em;display:flex;justify-content:space-between;gap:12px}
+.packet-layer summary::-webkit-details-marker{display:none}
+.packet-layer summary:after{content:"＋";color:var(--cyan)}
+.packet-layer[open] summary:after{content:"−"}
+.packet-layer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#20364b;border-top:1px solid #20364b}
+.packet-layer-field{background:#0b1726;padding:10px 12px;min-width:0}
+.packet-layer-field span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.06em}
+.packet-layer-field code{display:block;color:#c7e9f6;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
+.packet-layer-empty{padding:14px;color:var(--muted);font-size:11px}
+@media(max-width:600px){.packet-inspector-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.packet-layer-grid{grid-template-columns:1fr}}
 </style>
 <body>
 <aside class="sidebar" aria-label="Main navigation">
@@ -380,6 +401,8 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     <div id="actionList" class="action-list empty">No pending alert actions.</div>
   </section>
 </main>
+
+<dialog id="packetDetailDialog" class="packet-inspector" aria-labelledby="packetDetailTitle"><div class="packet-inspector-head"><div><h2 id="packetDetailTitle">PACKET INSPECTOR</h2><div class="packet-inspector-sub" id="packetDetailSubtitle">Decoded packet headers</div></div><button id="closePacketDetail" class="small ghost" type="button">Close</button></div><div class="packet-inspector-summary" id="packetDetailSummary"></div><div id="packetLayerList"></div></dialog>
 
 <dialog id="detailDialog" class="dialog"><div class="panel-head"><h2 id="detailTitle">Alert details</h2><button id="closeDetail" class="small ghost">Close</button></div><pre id="detailBody">Loading…</pre></dialog>
 
@@ -568,6 +591,63 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     const address = ip || mac || "—";
     return port === null || port === undefined ? address : address + ":" + port;
   }
+  function packetFieldLabel(key) {
+    return String(key).replace(/_/g, " ").replace(/\\b\\w/g, letter => letter.toUpperCase());
+  }
+  function showPacketDetails(packet) {
+    const dialog = $("packetDetailDialog");
+    const layers = packet && packet.layers && typeof packet.layers === "object" ? packet.layers : {};
+    $("packetDetailTitle").textContent = "PACKET INSPECTOR · " + safe(packet.protocol).toUpperCase();
+    $("packetDetailSubtitle").textContent =
+      dateText(packet.timestamp) + " · " + safe(packet.interface_name) + " · " + safe(packet.direction);
+    const summary = $("packetDetailSummary");
+    summary.replaceChildren();
+    const stats = [
+      ["Source",packetEndpoint(packet.src_ip,packet.src_port,packet.src_mac)],
+      ["Destination",packetEndpoint(packet.dst_ip,packet.dst_port,packet.dst_mac)],
+      ["Protocol",packet.protocol],
+      ["Frame size",formatByteSize(packet.length)]
+    ];
+    for (const [label,value] of stats) {
+      const card = document.createElement("div"); card.className = "packet-inspector-stat";
+      const name = document.createElement("span"); name.textContent = label;
+      const content = document.createElement("strong"); content.textContent = safe(value);
+      card.append(name,content); summary.append(card);
+    }
+    const target = $("packetLayerList");
+    target.replaceChildren();
+    const layerOrder = [
+      ["frame","FRAME"],
+      ["ethernet","ETHERNET II · DATA LINK LAYER"],
+      ["network","NETWORK LAYER"],
+      ["transport","TRANSPORT LAYER"]
+    ];
+    let rendered = 0;
+    for (const [key,title] of layerOrder) {
+      const values = layers[key];
+      if (!values || typeof values !== "object" || !Object.keys(values).length) continue;
+      const section = document.createElement("details");
+      section.className = "packet-layer";
+      section.open = key === "network" || key === "transport";
+      const heading = document.createElement("summary"); heading.textContent = title;
+      const grid = document.createElement("div"); grid.className = "packet-layer-grid";
+      for (const [field,value] of Object.entries(values)) {
+        const item = document.createElement("div"); item.className = "packet-layer-field";
+        const label = document.createElement("span"); label.textContent = packetFieldLabel(field);
+        const content = document.createElement("code");
+        content.textContent = value === null || value === undefined ? "—"
+          : Array.isArray(value) ? value.map(String).join(", ") : String(value);
+        item.append(label,content); grid.append(item);
+      }
+      section.append(heading,grid); target.append(section); rendered += 1;
+    }
+    if (!rendered) {
+      const note = document.createElement("div"); note.className = "packet-layer-empty";
+      note.textContent = "This packet was captured before layer-level inspection data was available. New packets will include decoded header fields.";
+      target.append(note);
+    }
+    dialog.showModal();
+  }
   function renderLivePacketMonitor() {
     const body = $("livePacketsBody");
     const sensor = selectedSensor();
@@ -640,6 +720,15 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
     } else {
       for (const packet of filtered.slice(0,50)) {
         const row = body.insertRow();
+        row.className = "packet-row";
+        row.tabIndex = 0;
+        row.setAttribute("role","button");
+        row.setAttribute("aria-label","Inspect " + safe(packet.protocol) + " packet from " + packetEndpoint(packet.src_ip,packet.src_port,packet.src_mac));
+        row.title = "Click to inspect packet layers";
+        row.addEventListener("click",() => showPacketDetails(packet));
+        row.addEventListener("keydown",event => {
+          if (event.key === "Enter" || event.key === " ") { event.preventDefault(); showPacketDetails(packet); }
+        });
         const direction = String(packet.direction || "OBSERVED").toUpperCase();
         makeCell(row,dateText(packet.timestamp));
         const directionCell = row.insertCell();
@@ -992,6 +1081,7 @@ dialog::backdrop{background:#000b}pre{white-space:pre-wrap;overflow-wrap:anywher
   $("clearHunt").addEventListener("click",() => { $("huntQuery").value = ""; $("huntType").value = "all"; renderHunt(); });
   $("autoRefresh").addEventListener("change",configureTimer);
   $("closeDetail").addEventListener("click",() => $("detailDialog").close());
+  $("closePacketDetail").addEventListener("click",() => $("packetDetailDialog").close());
   if ("IntersectionObserver" in window) {
     const sections = ["overview","liveMonitor","alerts","detections","traffic","hunt","actions"].map(id => $(id)).filter(Boolean);
     const observer = new IntersectionObserver(entries => {
