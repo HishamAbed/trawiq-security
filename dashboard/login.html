@@ -6,29 +6,63 @@
 <meta name="description" content="Secure operator sign-in for TRAWIQ Security SOC">
 <title>Sign in | TRAWIQ Security</title>
 <style>
-:root{color-scheme:dark;--bg:#07111e;--panel:#0d1b2b;--line:#1d3a50;--text:#e8f4fb;--muted:#8da8ba;--cyan:#39d9d0;--red:#ff657d}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 0,#123b50 0,transparent 48%),var(--bg);color:var(--text);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}
-.shell{width:min(100%,980px);min-height:590px;display:grid;grid-template-columns:1fr 1fr;border:1px solid #1c3b50;border-radius:24px;overflow:hidden;background:#0b1928;box-shadow:0 30px 90px #0007}
-.brand-side{padding:48px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;background:linear-gradient(145deg,#0e2b3e,#081522 72%)}
-.brand-side:before,.brand-side:after{content:"";position:absolute;border:1px solid #39d9d022;border-radius:50%;width:410px;height:410px;right:-190px;top:100px;box-shadow:0 0 0 28px #39d9d009,0 0 0 58px #39d9d006}
-.brand-side:after{width:260px;height:260px;right:-115px;top:175px}
-.logo{font-size:22px;font-weight:900;letter-spacing:.14em;position:relative;z-index:1}.logo b{color:var(--cyan)}.brand-copy{position:relative;z-index:1;max-width:380px}.eyebrow{color:var(--cyan);font-size:10px;font-weight:800;letter-spacing:.22em;text-transform:uppercase}.brand-copy h1{font-size:clamp(30px,4vw,48px);line-height:1.08;letter-spacing:-.05em;margin:14px 0}.brand-copy p{color:#9db8c9;max-width:340px;line-height:1.8}.foot{color:#7291a5;font-size:10px;letter-spacing:.12em;position:relative;z-index:1}
-.form-side{padding:clamp(28px,5vw,64px);display:flex;flex-direction:column;justify-content:center}.form-side h2{font-size:25px;margin:0 0 7px}.intro{color:var(--muted);font-size:12px;margin:0 0 32px}.field{display:grid;gap:8px;margin:18px 0}.field label{font-size:11px;color:#b9cedb;font-weight:700}.field input{width:100%;padding:14px 15px;border-radius:10px;border:1px solid var(--line);outline:none;background:#081522;color:var(--text);font:inherit}.field input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #39d9d018}.submit{width:100%;padding:14px;border:0;border-radius:10px;background:var(--cyan);color:#05272a;font-weight:900;font-size:13px;cursor:pointer;margin-top:10px}.submit:disabled{opacity:.6;cursor:wait}.message{min-height:22px;margin:14px 0 0;color:var(--red);font-size:11px}.secure{display:flex;gap:9px;align-items:center;color:#7291a5;font-size:10px;margin-top:30px}.lock{width:27px;height:27px;border-radius:8px;background:#123443;color:var(--cyan);display:grid;place-items:center;font-size:14px}
-@media(max-width:720px){.shell{grid-template-columns:1fr;max-width:480px;min-height:auto}.brand-side{padding:25px 28px;min-height:190px}.brand-copy{margin-top:38px}.brand-copy h1{font-size:28px;margin:7px 0}.brand-copy p,.foot{display:none}.brand-side:before,.brand-side:after{width:220px;height:220px;right:-90px;top:20px}.form-side{padding:32px 28px 38px}.intro{margin-bottom:20px}}
+:root{color-scheme:dark;--text:#e6f1ff;--muted:#8aa3c4;--cyan:#2ee6ff;--red:#ff3b4f}
+*{box-sizing:border-box}
+body{
+  display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;color:var(--text);
+  font:14px/1.5 Inter,Segoe UI,Arial,sans-serif;
+  background:radial-gradient(ellipse at 50% -10%,rgba(30,120,255,.22),transparent 50%),#040a18;
+}
+.shell{
+  display:grid;grid-template-columns:1fr 1fr;width:min(100%,980px);min-height:590px;overflow:hidden;
+  border:1px solid #1a3d6b;border-radius:24px;background:#061229;
+  box-shadow:0 0 0 1px rgba(46,230,255,.06),0 30px 90px rgba(0,0,0,.6),0 0 40px rgba(30,160,255,.12);
+}
 
-/* TRAWIQ v2 login */
-:root{--bg:#040a18;--panel:#071327;--line:#1f4b80;--text:#e6f1ff;--muted:#8aa3c4;--cyan:#2ee6ff;--red:#ff3b4f}
-body{background:radial-gradient(ellipse at 50% -10%,rgba(30,120,255,.22),transparent 50%),#040a18}
-.shell{border-color:#1a3d6b;background:#061229;box-shadow:0 0 0 1px rgba(46,230,255,.06),0 30px 90px rgba(0,0,0,.6),0 0 40px rgba(30,160,255,.12)}
-.brand-side{background:linear-gradient(150deg,#0b2a55,#050f24 72%)}
-.brand-side:before,.brand-side:after{border-color:rgba(46,230,255,.18)}
-.logo{display:flex;align-items:center;gap:14px}
-.logo-shield{width:46px;height:52px;filter:drop-shadow(0 0 10px rgba(46,230,255,.65))}
+/* Brand panel */
+.brand-side{position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:48px;overflow:hidden;background:linear-gradient(150deg,#0b2a55,#050f24 72%)}
+.brand-side:before,.brand-side:after{
+  content:"";position:absolute;right:-190px;top:100px;width:410px;height:410px;
+  border:1px solid rgba(46,230,255,.18);border-radius:50%;box-shadow:0 0 0 28px #39d9d009,0 0 0 58px #39d9d006;
+}
+.brand-side:after{right:-115px;top:175px;width:260px;height:260px}
+.logo{position:relative;z-index:1;display:flex;align-items:center;gap:14px;font-size:22px;font-weight:900;letter-spacing:.14em}
 .logo b{color:var(--cyan);text-shadow:0 0 14px rgba(46,230,255,.5)}
-.field input{background:#081a36;border-color:#21497a}
+.logo-shield{width:46px;height:52px;filter:drop-shadow(0 0 10px rgba(46,230,255,.65))}
+.brand-copy{position:relative;z-index:1;max-width:380px}
+.eyebrow{color:var(--cyan);font-size:10px;font-weight:800;letter-spacing:.22em;text-transform:uppercase}
+.brand-copy h1{margin:14px 0;font-size:clamp(30px,4vw,48px);line-height:1.08;letter-spacing:-.05em}
+.brand-copy p{max-width:340px;color:#9db8c9;line-height:1.8}
+.foot{position:relative;z-index:1;color:#7291a5;font-size:10px;letter-spacing:.12em}
+
+/* Sign-in form */
+.form-side{display:flex;flex-direction:column;justify-content:center;padding:clamp(28px,5vw,64px)}
+.form-side h2{margin:0 0 7px;font-size:25px}
+.intro{margin:0 0 32px;color:var(--muted);font-size:12px}
+.field{display:grid;gap:8px;margin:18px 0}
+.field label{color:#b9cedb;font-size:11px;font-weight:700}
+.field input{width:100%;padding:14px 15px;border:1px solid #21497a;border-radius:10px;outline:none;background:#081a36;color:var(--text);font:inherit}
 .field input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(46,230,255,.15)}
-.submit{background:linear-gradient(90deg,#16b6ff,#2ee6ff);color:#02172b;box-shadow:0 0 20px rgba(46,230,255,.35)}
-.lock{background:#0c2a4f;color:var(--cyan)}
+.submit{
+  width:100%;margin-top:10px;padding:14px;border:0;border-radius:10px;cursor:pointer;
+  background:linear-gradient(90deg,#16b6ff,#2ee6ff);color:#02172b;box-shadow:0 0 20px rgba(46,230,255,.35);
+  font-size:13px;font-weight:900;
+}
+.submit:disabled{opacity:.6;cursor:wait}
+.message{min-height:22px;margin:14px 0 0;color:var(--red);font-size:11px}
+.secure{display:flex;align-items:center;gap:9px;margin-top:30px;color:#7291a5;font-size:10px}
+.lock{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;background:#0c2a4f;color:var(--cyan);font-size:14px}
+
+@media(max-width:720px){
+  .shell{grid-template-columns:1fr;max-width:480px;min-height:auto}
+  .brand-side{min-height:190px;padding:25px 28px}
+  .brand-side:before,.brand-side:after{right:-90px;top:20px;width:220px;height:220px}
+  .brand-copy{margin-top:38px}
+  .brand-copy h1{margin:7px 0;font-size:28px}
+  .brand-copy p,.foot{display:none}
+  .form-side{padding:32px 28px 38px}
+  .intro{margin-bottom:20px}
+}
 </style>
 </head>
 <body>
@@ -47,7 +81,8 @@ body{background:radial-gradient(ellipse at 50% -10%,rgba(30,120,255,.22),transpa
 <section class="form-side">
 <h2>Welcome back</h2>
 <p class="intro">Sign in with your authorized operator credentials.</p>
-<form id="loginForm" autocomplete="on">
+<!-- method="post" keeps credentials out of the URL even if the script has not loaded yet. -->
+<form id="loginForm" method="post" autocomplete="on">
 <div class="field"><label for="username">OPERATOR USERNAME</label><input id="username" name="username" autocomplete="username" required maxlength="128" placeholder="Enter your username"></div>
 <div class="field"><label for="password">PASSWORD</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024" placeholder="Enter your password"></div>
 <button class="submit" id="submit" type="submit">SECURE SIGN IN&nbsp; →</button>
@@ -57,19 +92,52 @@ body{background:radial-gradient(ellipse at 50% -10%,rgba(30,120,255,.22),transpa
 </section>
 </div>
 <script>
-(async()=>{
- const message=document.getElementById("message");
- try{const r=await fetch("/auth/me",{credentials:"same-origin"});if(r.ok){location.replace("/dashboard");return;}}catch{}
- document.getElementById("loginForm").addEventListener("submit",async event=>{
-  event.preventDefault();const button=document.getElementById("submit");button.disabled=true;button.textContent="VERIFYING…";message.textContent="";
-  try{
-   const response=await fetch("/auth/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:document.getElementById("username").value.trim(),password:document.getElementById("password").value})});
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok)throw new Error(data.detail||"Unable to sign in.");
-   location.replace("/dashboard");
-  }catch(error){message.textContent=error.message;}
-  finally{button.disabled=false;button.textContent="SECURE SIGN IN →";}
- });
+(() => {
+  "use strict";
+  const form = document.getElementById("loginForm");
+  const button = document.getElementById("submit");
+  const message = document.getElementById("message");
+  const buttonLabel = button.textContent;
+
+  /** FastAPI returns a string for auth errors and a list of objects for validation errors. */
+  function errorText(detail) {
+    if (typeof detail === "string" && detail) return detail;
+    if (Array.isArray(detail) && detail.length) return detail.map(item => (item && item.msg) || String(item)).join(" ");
+    return "Unable to sign in.";
+  }
+
+  // Attach the handler immediately so the form can never fall back to a native submission.
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    button.disabled = true;
+    button.textContent = "VERIFYING…";
+    message.textContent = "";
+    try {
+      const response = await fetch("/auth/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          username: document.getElementById("username").value.trim(),
+          password: document.getElementById("password").value,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(data.detail));
+      location.replace("/dashboard");
+      return;   // keep the button disabled while the dashboard loads
+    } catch (error) {
+      message.textContent = error.message;
+    }
+    button.disabled = false;
+    button.textContent = buttonLabel;
+  });
+
+  // An operator who is already signed in goes straight to the dashboard.
+  fetch("/auth/me", {credentials: "same-origin"})
+    .then(response => { if (response.ok) location.replace("/dashboard"); })
+    .catch(() => {});
 })();
 </script>
-</body></html>
+</body>
+</html>
