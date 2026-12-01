@@ -6,6 +6,7 @@ on:
       - main
       - feature/member-3-detection-rules
       - feature/trawiq-authentication
+      - feature/multi-tenant-customer-sensors
   pull_request:
     branches:
       - main
