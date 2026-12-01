@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_database_session
+from app.api.deps import get_current_tenant_id, get_database_session
 from app.db.base import utc_now
 from app.db.models.sensor import Sensor
 from app.schemas.sensor import (
@@ -39,6 +39,7 @@ def _available_interfaces(sensor: Sensor) -> dict[str, dict]:
 def sensor_heartbeat(
     payload: SensorHeartbeatRequest,
     db: Session = Depends(get_database_session),
+    tenant_id: int = Depends(get_current_tenant_id),
 ) -> SensorHeartbeatResponse:
     """Register or refresh one sensor and return its requested capture adapter."""
     interfaces = [item.model_dump() for item in payload.interfaces]
@@ -52,9 +53,10 @@ def sensor_heartbeat(
         )
 
     now = utc_now()
-    sensor = db.get(Sensor, payload.sensor_id)
+    sensor = db.scalar(select(Sensor).where(Sensor.sensor_id == payload.sensor_id, Sensor.tenant_id == tenant_id))
     if sensor is None:
         sensor = Sensor(
+            tenant_id=tenant_id,
             sensor_id=payload.sensor_id,
             hostname=payload.hostname,
             interfaces=interfaces,
@@ -115,9 +117,10 @@ def sensor_heartbeat(
 @router.get("", response_model=SensorListResponse)
 def list_sensors(
     db: Session = Depends(get_database_session),
+    tenant_id: int = Depends(get_current_tenant_id),
 ) -> SensorListResponse:
     """List sensors for an authenticated SOC operator."""
-    rows = db.scalars(select(Sensor).order_by(Sensor.last_seen.desc())).all()
+    rows = db.scalars(select(Sensor).where(Sensor.tenant_id == tenant_id).order_by(Sensor.last_seen.desc())).all()
     return SensorListResponse(
         items=[SensorOut.model_validate(sensor) for sensor in rows]
     )
@@ -131,9 +134,10 @@ def request_sensor_interface(
     sensor_id: str,
     payload: SensorInterfaceSelectionRequest,
     db: Session = Depends(get_database_session),
+    tenant_id: int = Depends(get_current_tenant_id),
 ) -> SensorOut:
     """Request a different interface; the agent applies it on its next heartbeat."""
-    sensor = db.get(Sensor, sensor_id)
+    sensor = db.scalar(select(Sensor).where(Sensor.sensor_id == sensor_id, Sensor.tenant_id == tenant_id))
     if sensor is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
