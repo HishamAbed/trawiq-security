@@ -446,6 +446,12 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
         <label>Network interface<select id="interfaceSelect"><option value="">No interfaces reported</option></select></label>
         <div class="sensor-meta" id="sensorInterfaceMeta">Start the sensor agent to discover Wi-Fi, Ethernet and other available adapters.</div>
         <button id="applyInterface" class="primary sensor-apply" type="button" disabled>Apply capture interface</button>
+        <button id="generateEnrollmentCode" class="ghost" type="button">Generate one-time sensor enrollment code</button>
+        <div id="enrollmentCodePanel" class="sensor-meta" hidden>
+          <strong>One-time code (valid for 15 minutes):</strong>
+          <code id="enrollmentCodeValue"></code>
+          <button id="copyEnrollmentCode" class="ghost small" type="button">Copy code</button>
+        </div>
       </div>
     </details>
     <details class="user-menu">
@@ -453,6 +459,15 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
       <div class="user-pop">
         <label>Auto refresh<select id="autoRefresh"><option value="15" selected>Every 15 seconds</option><option value="30">Every 30 seconds</option><option value="60">Every minute</option><option value="0">Off</option></select></label>
         <button class="primary" id="refresh" type="button">Refresh telemetry ↻</button>
+        <div id="operatorCustomerTools" hidden class="sensor-meta">
+          <strong>Platform operator · Create customer</strong>
+          <label>Customer name<input id="newCustomerName" maxlength="160" placeholder="Company name"></label>
+          <label>Workspace slug<input id="newCustomerSlug" maxlength="80" placeholder="company-name"></label>
+          <label>Customer email<input id="newCustomerEmail" type="email" maxlength="320" placeholder="admin@company.com"></label>
+          <label>Temporary password<input id="newCustomerPassword" type="password" minlength="12" maxlength="256" placeholder="At least 12 characters"></label>
+          <button id="createCustomerButton" class="primary" type="button">Create customer account</button>
+          <div id="createCustomerResult" aria-live="polite"></div>
+        </div>
         <button id="logoutButton" class="ghost" type="button">Sign out ↗</button>
       </div>
     </details>
@@ -1493,6 +1508,75 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     try { await fetch("/auth/logout", {method: "POST", credentials: "same-origin"}); }
     finally { window.location.replace("/"); }
   }
+
+  async function generateSensorEnrollmentCode() {
+    const button = $("generateEnrollmentCode");
+    button.disabled = true;
+    try {
+      const response = await fetch("/api/v1/sensors/enrollment-codes", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({expires_in_minutes: 15})
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Could not create enrollment code.");
+      $("enrollmentCodeValue").textContent = payload.enrollment_code;
+      $("enrollmentCodePanel").hidden = false;
+    } catch (error) {
+      setStatus(error.message || "Could not create enrollment code.", "error");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function createCustomerAccount() {
+    const button = $("createCustomerButton");
+    button.disabled = true;
+    $("createCustomerResult").textContent = "Creating customer account…";
+    try {
+      const response = await fetch("/auth/customers", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          name: $("newCustomerName").value.trim(),
+          slug: $("newCustomerSlug").value.trim().toLowerCase(),
+          email: $("newCustomerEmail").value.trim(),
+          password: $("newCustomerPassword").value
+        })
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Could not create customer account.");
+      $("createCustomerResult").textContent = "Customer created: " + payload.email + " · Workspace: " + payload.slug;
+      $("newCustomerPassword").value = "";
+    } catch (error) {
+      $("createCustomerResult").textContent = error.message || "Customer creation failed.";
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function loadAccountTools() {
+    try {
+      const response = await fetch("/auth/me", {credentials: "same-origin"});
+      if (!response.ok) return;
+      const user = await response.json();
+      $("operatorCustomerTools").hidden = user.role !== "operator";
+    } catch (_) {}
+  }
+
+  $("generateEnrollmentCode").addEventListener("click", generateSensorEnrollmentCode);
+  $("copyEnrollmentCode").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText($("enrollmentCodeValue").textContent);
+      $("copyEnrollmentCode").textContent = "Copied";
+    } catch (_) {
+      $("copyEnrollmentCode").textContent = "Select and copy the code";
+    }
+  });
+  $("createCustomerButton").addEventListener("click", createCustomerAccount);
+  loadAccountTools();
 
   $("refresh").addEventListener("click", refresh);
   $("autoRefresh").addEventListener("change", configureAutoRefresh);
