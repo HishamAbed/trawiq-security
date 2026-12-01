@@ -35,6 +35,11 @@ def upgrade() -> None:
             "VALUES (1, 'Legacy Operator Workspace', 'legacy-operator', TRUE, CURRENT_TIMESTAMP)"
         )
     )
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute(sa.text(
+            "SELECT setval(pg_get_serial_sequence('tenants', 'id'), "
+            "(SELECT MAX(id) FROM tenants))"
+        ))
 
     for table in ("sensors", "network_flows", "detection_events", "alerts"):
         op.add_column(
