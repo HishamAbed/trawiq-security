@@ -78,3 +78,53 @@ def test_operator_cannot_list_or_read_another_tenants_alert(
     stats = client.get("/api/v1/dashboard/stats")
     assert stats.status_code == 200
     assert stats.json()["total_alerts"] == 0
+
+
+def test_dashboard_activity_excludes_other_tenants_flows_and_detections(
+    client: TestClient, db_session: Session
+) -> None:
+    now = utc_now()
+    db_session.add(Tenant(id=2, name="Customer Two", slug="customer-two"))
+    foreign_flow = NetworkFlow(
+        tenant_id=2,
+        external_flow_id="tenant-two-flow",
+        src_ip="10.2.0.10",
+        dst_ip="10.2.0.20",
+        src_port=51000,
+        dst_port=443,
+        protocol="TCP",
+        first_seen=now,
+        last_seen=now,
+        packet_count=5,
+        byte_count=2500,
+        metadata_json={},
+    )
+    db_session.add(foreign_flow)
+    db_session.flush()
+    db_session.add(
+        DetectionEvent(
+            tenant_id=2,
+            external_event_id="tenant-two-event",
+            flow_id=foreign_flow.id,
+            external_flow_id=foreign_flow.external_flow_id,
+            source="ml",
+            attack_type="CrossTenantTest",
+            predicted_class="attack",
+            classification_result="attack",
+            is_attack=True,
+            severity="high",
+            confidence_score=0.99,
+            detected_at=now,
+            evidence={"test": True},
+        )
+    )
+    db_session.commit()
+
+    response = client.get("/api/v1/dashboard/activity")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total_flows"] == 0
+    assert payload["total_detections"] == 0
+    assert payload["recent_flows"] == []
+    assert payload["recent_detections"] == []
