@@ -73,29 +73,40 @@ def enroll_sensor(
     tenant = db.get(Tenant, token.tenant_id)
     if tenant is None or not tenant.is_active:
         raise HTTPException(status_code=401, detail="Customer workspace is unavailable.")
-    if db.get(Sensor, payload.sensor_id) is not None:
-        raise HTTPException(status_code=409, detail="This sensor ID is already registered.")
+    existing_sensor = db.get(Sensor, payload.sensor_id)
+    if existing_sensor is not None and existing_sensor.tenant_id != token.tenant_id:
+        raise HTTPException(status_code=409, detail="This sensor ID is already registered to another workspace.")
+    existing_credential = db.scalar(
+        select(SensorCredential).where(SensorCredential.sensor_id == payload.sensor_id)
+    )
+    if existing_credential is not None and existing_credential.revoked_at is None:
+        raise HTTPException(status_code=409, detail="This sensor already has an active credential.")
 
     device_key = secrets.token_urlsafe(48)
-    db.add(Sensor(
-        tenant_id=token.tenant_id,
-        sensor_id=payload.sensor_id,
-        hostname=payload.hostname,
-        interfaces=[],
-        active_interface="pending",
-        requested_interface="pending",
-        agent_version="0.1.0",
-        last_seen=now,
-        capture_state="starting",
-        packet_count=0,
-        byte_count=0,
-        packets_per_second=0.0,
-        bytes_per_second=0.0,
-        recent_packets=[],
-        created_at=now,
-        updated_at=now,
-    ))
-    db.flush()
+    if existing_sensor is None:
+        db.add(Sensor(
+            tenant_id=token.tenant_id,
+            sensor_id=payload.sensor_id,
+            hostname=payload.hostname,
+            interfaces=[],
+            active_interface="pending",
+            requested_interface="pending",
+            agent_version="0.1.0",
+            last_seen=now,
+            capture_state="starting",
+            packet_count=0,
+            byte_count=0,
+            packets_per_second=0.0,
+            bytes_per_second=0.0,
+            recent_packets=[],
+            created_at=now,
+            updated_at=now,
+        ))
+        db.flush()
+    else:
+        existing_sensor.hostname = payload.hostname
+        existing_sensor.updated_at = now
+
     claim = db.execute(
         update(SensorEnrollmentToken)
         .where(
@@ -108,11 +119,16 @@ def enroll_sensor(
     if claim.rowcount != 1:
         db.rollback()
         raise HTTPException(status_code=401, detail="Enrollment code has expired or was already used.")
-    db.add(SensorCredential(
-        tenant_id=token.tenant_id,
-        sensor_id=payload.sensor_id,
-        credential_hash=hash_secret(device_key),
-    ))
+    if existing_credential is None:
+        db.add(SensorCredential(
+            tenant_id=token.tenant_id,
+            sensor_id=payload.sensor_id,
+            credential_hash=hash_secret(device_key),
+        ))
+    else:
+        existing_credential.credential_hash = hash_secret(device_key)
+        existing_credential.revoked_at = None
+        existing_credential.last_used_at = None
     try:
         db.commit()
     except SQLAlchemyError as exc:
