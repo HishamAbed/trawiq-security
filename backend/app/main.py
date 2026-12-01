@@ -15,9 +15,9 @@ from app.api.routes.detections import router as detections_router
 from app.api.routes.flows import router as flows_router
 from app.api.routes.health import router as health_router
 from app.api.routes.sensors import router as sensors_router
-from app.core.auth import SESSION_COOKIE_NAME, verify_session_token
+from app.core.auth import SESSION_COOKIE_NAME, verify_identity_session_token
 from app.core.config import Settings, get_settings
-from app.core.logging import configure_logging
+from app.core.logging import configure_logging\nfrom app.db.session import get_session_factory\nfrom app.db.models.sensor_credential import SensorCredential\nfrom app.db.base import utc_now\nfrom app.services.identity import hash_secret
 
 logger = logging.getLogger("trawiq.backend")
 INGEST_PATHS = {"/api/v1/flows", "/api/v1/detections/rules", "/api/v1/detections/ml", "/api/v1/sensors/heartbeat"}
@@ -60,48 +60,56 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
             else:
                 response = await call_next(request)
         elif path in INGEST_PATHS and method == "POST":
-            expected = settings.ingest_api_key or ""
-            supplied = request.headers.get("x-trawiq-ingest-key", "")
-            if not expected or not secrets.compare_digest(supplied, expected):
-                response = JSONResponse(
-                    status_code=401,
-                    content={"detail": "Valid sensor API key required."},
-                )
+            supplied_device_key = request.headers.get("x-trawiq-sensor-key", "")
+            if supplied_device_key:
+                try:
+                    with get_session_factory()() as db:
+                        credential = db.query(SensorCredential).filter(
+                            SensorCredential.credential_hash == hash_secret(supplied_device_key),
+                            SensorCredential.revoked_at.is_(None),
+                        ).first()
+                        if credential:
+                            credential.last_used_at = utc_now()
+                            db.commit()
+                            request.state.tenant_id = credential.tenant_id
+                            request.state.sensor_id = credential.sensor_id
+                            request.state.user_role = "sensor"
+                            response = await call_next(request)
+                        else:
+                            response = JSONResponse(status_code=401, content={"detail": "Invalid or revoked sensor credential."})
+                except Exception:
+                    logger.exception("Sensor credential verification failed")
+                    response = JSONResponse(status_code=503, content={"detail": "Sensor authentication is temporarily unavailable."})
             else:
-                # Shared ingest key remains assigned to the legacy workspace
-                # until per-device credentials are activated.
-                request.state.tenant_id = 1
-                request.state.user_role = "legacy_ingest"
-                response = await call_next(request)
+                expected = settings.ingest_api_key or ""
+                supplied = request.headers.get("x-trawiq-ingest-key", "")
+                if not expected or not secrets.compare_digest(supplied, expected):
+                    response = JSONResponse(status_code=401, content={"detail": "Valid sensor credential required."})
+                else:
+                    request.state.tenant_id = 1
+                    request.state.user_role = "legacy_ingest"
+                    response = await call_next(request)
         elif path not in PUBLIC_PATHS and (
-            path == "/dashboard"
-            or path.startswith("/api/")
-            or path in {"/auth/me", "/auth/logout", "/docs", "/redoc", "/openapi.json"}
+            path == "/dashboard" or path.startswith("/api/")
+            or path in {"/auth/me", "/auth/logout", "/auth/customers", "/docs", "/redoc", "/openapi.json"}
         ):
-            token = request.cookies.get(SESSION_COOKIE_NAME, "")
-            authenticated = verify_session_token(token, settings)
-            if not authenticated:
+            claims = verify_identity_session_token(request.cookies.get(SESSION_COOKIE_NAME, ""), settings)
+            if not claims:
                 if path == "/dashboard":
                     response = RedirectResponse("/", status_code=303)
                 else:
-                    response = JSONResponse(
-                        status_code=401,
-                        content={"detail": "Authentication required."},
-                    )
+                    response = JSONResponse(status_code=401, content={"detail": "Authentication required."})
             else:
-                # Existing operator account owns the legacy workspace. Customer
-                # sessions will provide their own tenant identity in the next stage.
-                request.state.tenant_id = 1
-                request.state.user_role = "operator"
+                request.state.session_claims = claims
+                request.state.tenant_id = int(claims["tenant_id"])
+                request.state.user_role = claims["role"]
+                request.state.user_id = claims["sub"]
                 origin = request.headers.get("origin")
                 host = request.headers.get("host", "").lower()
                 if method in {"POST", "PUT", "PATCH", "DELETE"} and origin:
                     from urllib.parse import urlsplit
                     if urlsplit(origin).netloc.lower() != host:
-                        response = JSONResponse(
-                            status_code=403,
-                            content={"detail": "Cross-origin request rejected."},
-                        )
+                        response = JSONResponse(status_code=403, content={"detail": "Cross-origin request rejected."})
                     else:
                         response = await call_next(request)
                 else:
