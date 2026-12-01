@@ -4,7 +4,7 @@ import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -96,12 +96,23 @@ def enroll_sensor(
         updated_at=now,
     ))
     db.flush()
+    claim = db.execute(
+        update(SensorEnrollmentToken)
+        .where(
+            SensorEnrollmentToken.id == token.id,
+            SensorEnrollmentToken.consumed_at.is_(None),
+            SensorEnrollmentToken.expires_at > now,
+        )
+        .values(consumed_at=now)
+    )
+    if claim.rowcount != 1:
+        db.rollback()
+        raise HTTPException(status_code=401, detail="Enrollment code has expired or was already used.")
     db.add(SensorCredential(
         tenant_id=token.tenant_id,
         sensor_id=payload.sensor_id,
         credential_hash=hash_secret(device_key),
     ))
-    token.consumed_at = now
     try:
         db.commit()
     except SQLAlchemyError as exc:
