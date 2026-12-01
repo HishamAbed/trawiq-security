@@ -28,7 +28,7 @@ class DetectionEvent(Base):
     __tablename__ = "detection_events"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False, index=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False, index=True, server_default="1")
     external_event_id: Mapped[str | None] = mapped_column(
         String(128), unique=True, nullable=True, index=True
     )
