@@ -4,6 +4,8 @@ from sqlalchemy.orm import Session
 
 from app.db.models.sensor import Sensor
 from app.db.models.sensor_credential import SensorCredential
+from app.db.models.tenant import Tenant
+from app.db.base import utc_now
 from app.services.identity import hash_secret
 
 
@@ -45,6 +47,25 @@ def test_customer_login_enrolls_sensor_with_single_use_device_key(
     assert enrolled.status_code == 201
     device_key = enrolled.json()["sensor_key"]
     assert len(device_key) > 40
+
+    db_session.add(Tenant(id=2, name="Customer Beta", slug="customer-beta"))
+    db_session.add(Sensor(
+        tenant_id=2,
+        sensor_id="beta-foreign-pc",
+        hostname="BETA-PC",
+        interfaces=[{"name": "Ethernet", "can_capture": True}],
+        active_interface="Ethernet",
+        requested_interface="Ethernet",
+        agent_version="1.0.0",
+        last_seen=utc_now(),
+        capture_state="capturing",
+        packet_count=1,
+        byte_count=100,
+        packets_per_second=0.0,
+        bytes_per_second=0.0,
+        recent_packets=[],
+    ))
+    db_session.commit()
 
     sensor = db_session.get(Sensor, "alpha-windows-pc")
     assert sensor is not None
@@ -124,6 +145,11 @@ def test_customer_login_enrolls_sensor_with_single_use_device_key(
     revoked = client.get("/api/v1/sensors")
     assert revoked.status_code == 200
     assert [item["sensor_id"] for item in revoked.json()["items"]] == ["alpha-windows-pc"]
+    foreign_update = client.patch(
+        "/api/v1/sensors/beta-foreign-pc/interface",
+        json={"interface_name": "Ethernet"},
+    )
+    assert foreign_update.status_code == 404
 
 
 def test_sensor_device_key_must_be_valid_and_not_revoked(
