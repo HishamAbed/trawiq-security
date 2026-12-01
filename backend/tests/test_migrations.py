@@ -27,6 +27,17 @@ def test_alembic_upgrade_and_downgrade(tmp_path: Path) -> None:
     with engine.connect() as connection:
         tenant = connection.exec_driver_sql("SELECT id, slug FROM tenants WHERE id = 1").one()
         assert tenant.slug == "legacy-operator"
+    flow_constraints = inspect(engine).get_unique_constraints("network_flows")
+    event_constraints = inspect(engine).get_unique_constraints("detection_events")
+    assert any(
+        item["column_names"] == ["tenant_id", "external_flow_id"]
+        for item in flow_constraints
+    )
+    assert any(
+        item["column_names"] == ["tenant_id", "external_event_id"]
+        for item in event_constraints
+    )
+
     sensor_columns = {column["name"] for column in inspect(engine).get_columns("sensors")}
     assert {
         "capture_state",
