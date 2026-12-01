@@ -74,6 +74,7 @@ def ingest_ml_events(
     db: Session = Depends(get_database_session),
     settings: Settings = Depends(get_app_settings),
     alert_engine: AlertEngine = Depends(get_alert_engine),
+    tenant_id: int = Depends(get_current_tenant_id),
 ) -> DetectionIngestionResponse:
     """Receive and process ML detection results."""
     if len(payload.events) > settings.max_detection_batch_size:
