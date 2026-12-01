@@ -129,7 +129,7 @@ Accepts `events: MLDetectionIn[]` (max `MAX_DETECTION_BATCH_SIZE`, default `500`
 
 ## 6. Sensor Heartbeat & Live Packet Telemetry
 
-The authenticated operator endpoint `GET /api/v1/sensors` returns current sensor state and a rolling packet-header feed. The sensor agent posts to `POST /api/v1/sensors/heartbeat` with the `X-TRAWIQ-INGEST-KEY` header every two seconds.
+The authenticated customer/operator endpoint `GET /api/v1/sensors` returns only sensors owned by the signed-in tenant. Newly enrolled agents post to `POST /api/v1/sensors/heartbeat` with their unique `X-TRAWIQ-SENSOR-KEY` header every two seconds. The legacy `X-TRAWIQ-INGEST-KEY` is retained only for the pre-existing tenant 1 workspace.
 
 The heartbeat includes:
 - `capture_state`: `starting`, `capturing`, or `stopped`.
@@ -162,7 +162,19 @@ The feed reflects only packets visible to the selected capture adapter. Selectin
 
 ---
 
-## 7. Unresolved Integration Questions
+## 7. Customer Accounts and Sensor Enrollment
+
+- `POST /auth/customers` — operator-only workspace provisioning. Request: `{name, slug, email, password}`; customer passwords are stored as PBKDF2 hashes.
+- `POST /auth/login` — accepts the operator username or a customer email plus password. The signed session includes the tenant ID and role.
+- `GET /auth/me` — returns the authenticated role and tenant ID.
+- `POST /api/v1/sensors/enrollment-codes` — authenticated customer/operator creates a short-lived, single-use code. Optional request: `{expires_in_minutes}` (5–60; default 15).
+- `POST /api/v1/sensors/enroll` — public agent exchange. Request: `{enrollment_code, sensor_id, hostname}`; response includes a random per-device `sensor_key`. The raw code is consumed once and only a SHA-256 hash of the device key is stored server-side.
+- Subsequent ingestion requests use `X-TRAWIQ-SENSOR-KEY`. The tenant is resolved from the credential record; tenant identity is never accepted from the agent payload.
+- `POST /api/v1/sensors/{sensor_id}/revoke` — authenticated customer/operator revokes that sensor's credential within their own tenant.
+
+The agent stores the returned device key in the Windows user's credential vault. Never embed enrollment codes or device credentials in the installer or source control.
+
+## 8. Unresolved Integration Questions
 
 1. Will `preprocessing/feature_extraction.py` (or a pipeline orchestrator) generate a deterministic `external_flow_id`?
 2. Which severity scale and mapping will `detection/rules.py` and `ml_models/predict.py` emit?
