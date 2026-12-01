@@ -19,10 +19,6 @@ from app.api.routes.sensors import router as sensors_router
 from app.core.auth import SESSION_COOKIE_NAME, verify_identity_session_token
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
-from app.db.session import get_session_factory
-from app.db.models.sensor_credential import SensorCredential
-from app.db.base import utc_now
-from app.services.identity import hash_secret
 
 logger = logging.getLogger("trawiq.backend")
 INGEST_PATHS = {"/api/v1/flows", "/api/v1/detections/rules", "/api/v1/detections/ml", "/api/v1/sensors/heartbeat"}
@@ -39,7 +35,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         version=settings.app_version,
         description=(
             "TRAWIQ Security protected NIDS backend for authenticated SOC access "
-            "and API-key-authenticated sensor ingestion."
+            "and per-device credential-authenticated sensor ingestion."
         ),
         docs_url="/docs",
         redoc_url="/redoc",
