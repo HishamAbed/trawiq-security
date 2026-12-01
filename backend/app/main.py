@@ -68,6 +68,10 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
                     content={"detail": "Valid sensor API key required."},
                 )
             else:
+                # Shared ingest key remains assigned to the legacy workspace
+                # until per-device credentials are activated.
+                request.state.tenant_id = 1
+                request.state.user_role = "legacy_ingest"
                 response = await call_next(request)
         elif path not in PUBLIC_PATHS and (
             path == "/dashboard"
