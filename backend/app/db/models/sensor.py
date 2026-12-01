@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, Float, Integer, JSON, String
+from sqlalchemy import DateTime, Float, ForeignKey, Integer, JSON, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, utc_now
@@ -15,6 +15,7 @@ class Sensor(Base):
     __tablename__ = "sensors"
 
     sensor_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False, index=True)
     hostname: Mapped[str] = mapped_column(String(255), nullable=False)
     interfaces: Mapped[list[dict[str, Any]]] = mapped_column(
         JSON, nullable=False, default=list
