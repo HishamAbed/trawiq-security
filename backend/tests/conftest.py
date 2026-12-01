@@ -17,7 +17,8 @@ if str(BACKEND_DIR) not in sys.path:
 
 from app.api.deps import get_alert_engine, get_app_settings, get_database_session
 from app.core.config import Settings
-from app.db.base import Base
+from app.db.base import Base, utc_now
+from app.db.models.tenant import Tenant
 import app.db.models  # noqa: F401
 from app.main import create_app
 from app.services.alert_engine import AlertEngine
@@ -52,6 +53,11 @@ def db_session() -> Generator[Session, None, None]:
         poolclass=StaticPool,
     )
     Base.metadata.create_all(bind=engine)
+    SeedSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    seed = SeedSession()
+    seed.add(Tenant(id=1, name="Legacy Operator Workspace", slug="legacy-operator"))
+    seed.commit()
+    seed.close()
     TestingSessionLocal = sessionmaker(
         bind=engine,
         autoflush=False,

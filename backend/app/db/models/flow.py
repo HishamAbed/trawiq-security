@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import BigInteger, DateTime, Index, Integer, JSON, String
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, JSON, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, utc_now
@@ -19,8 +19,9 @@ class NetworkFlow(Base):
     __tablename__ = "network_flows"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False, index=True, server_default="1")
     external_flow_id: Mapped[str | None] = mapped_column(
-        String(128), unique=True, nullable=True, index=True
+        String(128), nullable=True, index=True
     )
     src_ip: Mapped[str] = mapped_column(String(45), nullable=False, index=True)
     dst_ip: Mapped[str] = mapped_column(String(45), nullable=False, index=True)
@@ -50,6 +51,7 @@ class NetworkFlow(Base):
     alerts: Mapped[list["Alert"]] = relationship(back_populates="flow")
 
     __table_args__ = (
+        UniqueConstraint("tenant_id", "external_flow_id", name="uq_network_flows_tenant_external_flow_id"),
         Index("ix_network_flows_src_dst", "src_ip", "dst_ip"),
         Index("ix_network_flows_protocol_first_seen", "protocol", "first_seen"),
     )

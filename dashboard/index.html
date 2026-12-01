@@ -132,6 +132,18 @@ main{margin-left:250px;padding:6px 34px 60px}
 .section{margin-top:15px;scroll-margin-top:20px}
 #status{margin:0 0 16px;padding:8px 12px;border:1px solid #17375f;border-radius:10px;background:rgba(7,20,40,.7);color:var(--muted);font-size:11.5px}
 #status.ok{border-color:#155e3b;color:#6ee7a8}
+#agentNotice{display:none;margin:0 0 16px;padding:15px 18px;border:1px solid #8a6425;border-radius:12px;background:linear-gradient(110deg,rgba(74,49,12,.72),rgba(18,27,42,.94));box-shadow:0 8px 26px rgba(0,0,0,.18)}
+#agentNotice.visible{display:flex;align-items:center;justify-content:space-between;gap:16px}
+#agentNotice .agent-notice-copy{display:grid;gap:4px;min-width:0}
+#agentNotice strong{color:#ffd27a;font-size:13px}
+#agentNotice p{margin:0;color:#c4d2e2;font-size:11px;line-height:1.55}
+#agentDownloadLink[hidden]{display:none}
+#agentNotice .agent-notice-action{flex:0 0 auto;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:9px 14px;border:1px solid #31c8ef;border-radius:9px;background:linear-gradient(90deg,#16b6ff,#2ee6ff);color:#02172b;font-size:11px;font-weight:850}
+#agentNotice.connected{border-color:#1f8f52;background:linear-gradient(110deg,rgba(10,60,34,.72),rgba(8,25,35,.94))}
+#agentNotice.connected strong{color:#6ef0a6}
+#agentNotice.offline{border-color:#8a6425;background:linear-gradient(110deg,rgba(74,49,12,.55),rgba(18,27,42,.94))}
+@media(max-width:650px){#agentNotice.visible{align-items:stretch;flex-direction:column}#agentNotice .agent-notice-action{width:100%}}
+
 #status.error{border-color:#7a2433;color:#ff8f9c}
 
 .card,.panel,.kpi{background:linear-gradient(160deg,rgba(12,32,64,.92),rgba(6,17,36,.95));border:1px solid #1a3d6b;border-radius:var(--radius);box-shadow:var(--glow)}
@@ -446,6 +458,13 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
         <label>Network interface<select id="interfaceSelect"><option value="">No interfaces reported</option></select></label>
         <div class="sensor-meta" id="sensorInterfaceMeta">Start the sensor agent to discover Wi-Fi, Ethernet and other available adapters.</div>
         <button id="applyInterface" class="primary sensor-apply" type="button" disabled>Apply capture interface</button>
+        <button id="revokeSensorCredential" class="ghost small" type="button" disabled>Revoke selected sensor key</button>
+        <button id="generateEnrollmentCode" class="ghost" type="button">Generate one-time sensor enrollment code</button>
+        <div id="enrollmentCodePanel" class="sensor-meta" hidden>
+          <strong>One-time code (valid for 15 minutes):</strong>
+          <code id="enrollmentCodeValue"></code>
+          <button id="copyEnrollmentCode" class="ghost small" type="button">Copy code</button>
+        </div>
       </div>
     </details>
     <details class="user-menu">
@@ -453,6 +472,15 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
       <div class="user-pop">
         <label>Auto refresh<select id="autoRefresh"><option value="15" selected>Every 15 seconds</option><option value="30">Every 30 seconds</option><option value="60">Every minute</option><option value="0">Off</option></select></label>
         <button class="primary" id="refresh" type="button">Refresh telemetry ↻</button>
+        <div id="operatorCustomerTools" hidden class="sensor-meta">
+          <strong>Platform operator · Create customer</strong>
+          <label>Customer name<input id="newCustomerName" maxlength="160" placeholder="Company name"></label>
+          <label>Workspace slug<input id="newCustomerSlug" maxlength="80" placeholder="company-name"></label>
+          <label>Customer email<input id="newCustomerEmail" type="email" maxlength="320" placeholder="admin@company.com"></label>
+          <label>Temporary password<input id="newCustomerPassword" type="password" minlength="12" maxlength="256" placeholder="At least 12 characters"></label>
+          <button id="createCustomerButton" class="primary" type="button">Create customer account</button>
+          <div id="createCustomerResult" aria-live="polite"></div>
+        </div>
         <button id="logoutButton" class="ghost" type="button">Sign out ↗</button>
       </div>
     </details>
@@ -462,6 +490,14 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
 <main>
   <section id="overview" class="section">
     <div id="status" class="status">Connecting to TRAWIQ backend…</div>
+
+    <section id="agentNotice" role="status" aria-live="polite">
+      <div class="agent-notice-copy">
+        <strong id="agentNoticeTitle">Sensor Required</strong>
+        <p id="agentNoticeText">Install TRAWIQ Sensor Agent to start network monitoring.</p>
+      </div>
+      <a id="agentDownloadLink" class="agent-notice-action" href="https://drive.google.com/drive/folders/1zbUMiBj84LU_eSMHF4rlJQPyZUm1zOLC?usp=sharing" target="_blank" rel="noopener noreferrer">Download TRAWIQ Sensor Agent</a>
+    </section>
 
     <div class="kpi-grid" aria-label="Key metrics">
       <div class="kpi k-cyan">
@@ -772,9 +808,33 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     return state.sensors.find(sensor => sensor.sensor_id === $("sensorSelect").value) || null;
   }
 
+  function renderAgentNotice() {
+    const notice = $("agentNotice");
+    if (!notice) return;
+    const sensors = state.sensors;
+    const online = sensors.filter(isSensorOnline);
+    if (!sensors.length) {
+      notice.className = "visible";
+      $("agentNoticeTitle").textContent = "Sensor Required";
+      $("agentNoticeText").textContent = "Download and install TRAWIQ Sensor Agent, then connect it with a one-time enrollment code from this dashboard.";
+      $("agentDownloadLink").hidden = false;
+      return;
+    }
+    $("agentDownloadLink").hidden = true;
+    notice.className = "visible " + (online.length ? "connected" : "offline");
+    if (online.length) {
+      $("agentNoticeTitle").textContent = "Your Sensor Connected";
+      $("agentNoticeText").textContent = online.length + " sensor(s) are online. TRAWIQ is receiving live sensor heartbeats.";
+    } else {
+      $("agentNoticeTitle").textContent = "Your Sensor Is Offline";
+      $("agentNoticeText").textContent = "A registered sensor is not sending a recent heartbeat. Open TRAWIQ Sensor Agent on the device to reconnect it.";
+    }
+  }
+
   function renderSensors(payload) {
     state.sensors = asList(payload.items);
     state.onlineSensors = state.sensors.filter(isSensorOnline).length;
+    renderAgentNotice();
 
     const select = $("sensorSelect");
     const previous = select.value;
@@ -789,6 +849,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     }
 
     renderSelectedSensor();
+    $("revokeSensorCredential").disabled = !selectedSensor();
     renderLivePacketMonitor();
     renderOverviewWidgets();
   }
@@ -1493,6 +1554,98 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     try { await fetch("/auth/logout", {method: "POST", credentials: "same-origin"}); }
     finally { window.location.replace("/"); }
   }
+
+  async function revokeSelectedSensorCredential() {
+    const sensor = selectedSensor();
+    if (!sensor) return;
+    if (!window.confirm("Revoke the credential for " + sensor.sensor_id + "? The agent will stop authenticating until it is re-enrolled.")) return;
+    const button = $("revokeSensorCredential");
+    button.disabled = true;
+    try {
+      const response = await fetch("/api/v1/sensors/" + encodeURIComponent(sensor.sensor_id) + "/revoke", {
+        method: "POST",
+        credentials: "same-origin"
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Could not revoke sensor credential.");
+      setStatus("Sensor credential revoked. Generate a new enrollment code to reconnect this device.", "ok");
+      await refresh();
+    } catch (error) {
+      setStatus(error.message || "Sensor revocation failed.", "error");
+    } finally {
+      button.disabled = !selectedSensor();
+    }
+  }
+
+  async function generateSensorEnrollmentCode() {
+    const button = $("generateEnrollmentCode");
+    button.disabled = true;
+    try {
+      const response = await fetch("/api/v1/sensors/enrollment-codes", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({expires_in_minutes: 15})
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Could not create enrollment code.");
+      $("enrollmentCodeValue").textContent = payload.enrollment_code;
+      $("enrollmentCodePanel").hidden = false;
+    } catch (error) {
+      setStatus(error.message || "Could not create enrollment code.", "error");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function createCustomerAccount() {
+    const button = $("createCustomerButton");
+    button.disabled = true;
+    $("createCustomerResult").textContent = "Creating customer account…";
+    try {
+      const response = await fetch("/auth/customers", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          name: $("newCustomerName").value.trim(),
+          slug: $("newCustomerSlug").value.trim().toLowerCase(),
+          email: $("newCustomerEmail").value.trim(),
+          password: $("newCustomerPassword").value
+        })
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Could not create customer account.");
+      $("createCustomerResult").textContent = "Customer created: " + payload.email + " · Workspace: " + payload.slug;
+      $("newCustomerPassword").value = "";
+    } catch (error) {
+      $("createCustomerResult").textContent = error.message || "Customer creation failed.";
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function loadAccountTools() {
+    try {
+      const response = await fetch("/auth/me", {credentials: "same-origin"});
+      if (!response.ok) return;
+      const user = await response.json();
+      $("operatorCustomerTools").hidden = user.role !== "operator";
+    } catch (_) {}
+  }
+
+  $("generateEnrollmentCode").addEventListener("click", generateSensorEnrollmentCode);
+  $("revokeSensorCredential").addEventListener("click", revokeSelectedSensorCredential);
+  $("copyEnrollmentCode").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText($("enrollmentCodeValue").textContent);
+      $("copyEnrollmentCode").textContent = "Copied";
+    } catch (_) {
+      $("copyEnrollmentCode").textContent = "Select and copy the code";
+    }
+  });
+  $("createCustomerButton").addEventListener("click", createCustomerAccount);
+  loadAccountTools();
 
   $("refresh").addEventListener("click", refresh);
   $("autoRefresh").addEventListener("change", configureAutoRefresh);

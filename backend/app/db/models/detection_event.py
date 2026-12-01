@@ -12,6 +12,7 @@ from sqlalchemy import (
     Integer,
     JSON,
     String,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -28,8 +29,9 @@ class DetectionEvent(Base):
     __tablename__ = "detection_events"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False, index=True, server_default="1")
     external_event_id: Mapped[str | None] = mapped_column(
-        String(128), unique=True, nullable=True, index=True
+        String(128), nullable=True, index=True
     )
     flow_id: Mapped[int | None] = mapped_column(
         ForeignKey("network_flows.id", ondelete="SET NULL"),
@@ -84,5 +86,6 @@ class DetectionEvent(Base):
     alert: Mapped["Alert | None"] = relationship(back_populates="detection_events")
 
     __table_args__ = (
+        UniqueConstraint("tenant_id", "external_event_id", name="uq_detection_events_tenant_external_event_id"),
         Index("ix_detection_events_source_detected_at", "source", "detected_at"),
     )

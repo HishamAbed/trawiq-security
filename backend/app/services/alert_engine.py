@@ -301,7 +301,10 @@ class AlertEngine:
         if event.flow_id is None and not event.external_flow_id:
             return None
 
-        stmt = select(Alert).where(Alert.status.in_(ACTIVE_ALERT_STATUSES))
+        stmt = select(Alert).where(
+            Alert.tenant_id == event.tenant_id,
+            Alert.status.in_(ACTIVE_ALERT_STATUSES),
+        )
         if event.flow_id is not None:
             stmt = stmt.where(Alert.flow_id == event.flow_id)
         else:
@@ -337,6 +340,8 @@ class AlertEngine:
         """
         if event.alert_id is not None:
             existing_alert = db.get(Alert, event.alert_id)
+            if existing_alert is not None and existing_alert.tenant_id != event.tenant_id:
+                existing_alert = None
             return AlertProcessingResult(
                 generated=False,
                 correlated=False,
@@ -413,6 +418,7 @@ class AlertEngine:
         # correlation key between the start of our transaction and now
         # (on PostgreSQL).  Creating a new alert is safe.
         alert = Alert(
+            tenant_id=event.tenant_id,
             attack_type=attack_type,
             severity=severity,
             status=AlertStatus.NEW.value,

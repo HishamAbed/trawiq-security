@@ -27,7 +27,7 @@ from sqlalchemy import asc, desc, func, select
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.deps import get_app_settings, get_database_session
+from app.api.deps import get_app_settings, get_current_tenant_id, get_database_session
 from app.api.error_handlers import classify_db_error, log_db_error
 from app.core.config import Settings
 from app.db.base import utc_now
@@ -81,13 +81,14 @@ def list_alerts(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_database_session),
     settings: Settings = Depends(get_app_settings),
+    tenant_id: int = Depends(get_current_tenant_id),
 ) -> AlertListResponse:
     """List alerts with filtering, pagination, and predictable sorting."""
     effective_limit = (
         settings.default_page_size if limit is None else min(limit, settings.max_page_size)
     )
 
-    filters = []
+    filters = [Alert.tenant_id == tenant_id]
     if status_filter is not None:
         filters.append(Alert.status == status_filter.value)
     if severity is not None:
@@ -144,12 +145,13 @@ def list_alerts(
 def get_alert_detail(
     alert_id: int,
     db: Session = Depends(get_database_session),
+    tenant_id: int = Depends(get_current_tenant_id),
 ) -> AlertDetailOut:
     """Retrieve complete alert details including correlated detection events."""
     alert = db.scalar(
         select(Alert)
         .options(selectinload(Alert.detection_events))
-        .where(Alert.id == alert_id)
+        .where(Alert.id == alert_id, Alert.tenant_id == tenant_id)
     )
     if alert is None:
         raise HTTPException(
@@ -165,13 +167,14 @@ def update_alert_status(
     alert_id: int,
     payload: AlertStatusUpdateRequest,
     db: Session = Depends(get_database_session),
+    tenant_id: int = Depends(get_current_tenant_id),
 ) -> AlertOut:
     """Update the workflow status of an existing alert.
 
     Any transition between valid AlertStatus values is accepted.  See the
     module docstring for the recommended (unapproved) transition policy.
     """
-    alert = db.get(Alert, alert_id)
+    alert = db.scalar(select(Alert).where(Alert.id == alert_id, Alert.tenant_id == tenant_id))
     if alert is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
