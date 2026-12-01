@@ -2,7 +2,7 @@
 
 from datetime import timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -42,7 +42,7 @@ def sensor_heartbeat(
     tenant_id: int = Depends(get_current_tenant_id),
 ) -> SensorHeartbeatResponse:
     """Register or refresh one sensor and return its requested capture adapter."""
-    interfaces = [item.model_dump() for item in payload.interfaces]
+    authenticated_sensor_id = getattr(request.state, "sensor_id", None)\n    if authenticated_sensor_id and authenticated_sensor_id != payload.sensor_id:\n        raise HTTPException(status_code=403, detail="Sensor credential does not match the supplied sensor ID.")\n    interfaces = [item.model_dump() for item in payload.interfaces]
     available_names = {
         item["name"] for item in interfaces if item.get("can_capture", True)
     }
