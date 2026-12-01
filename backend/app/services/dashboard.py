@@ -22,13 +22,15 @@ from app.schemas.dashboard import (
 def get_dashboard_stats(
     db: Session,
     recent_limit: int = 10,
+    tenant_id: int = 1,
 ) -> DashboardStatsResponse:
     """Compute database-derived alert statistics."""
-    total_alerts = db.scalar(select(func.count(Alert.id))) or 0
+    total_alerts = db.scalar(select(func.count(Alert.id)).where(Alert.tenant_id == tenant_id)) or 0
 
     new_alerts = (
         db.scalar(
             select(func.count(Alert.id)).where(
+                Alert.tenant_id == tenant_id,
                 Alert.status == AlertStatus.NEW.value
             )
         )
@@ -38,23 +40,23 @@ def get_dashboard_stats(
     cutoff_24h = utc_now() - timedelta(hours=24)
     alerts_last_24h = (
         db.scalar(
-            select(func.count(Alert.id)).where(Alert.created_at >= cutoff_24h)
+            select(func.count(Alert.id)).where(Alert.tenant_id == tenant_id, Alert.created_at >= cutoff_24h)
         )
         or 0
     )
 
     severity_rows = db.execute(
-        select(Alert.severity, func.count(Alert.id)).group_by(Alert.severity)
+        select(Alert.severity, func.count(Alert.id)).where(Alert.tenant_id == tenant_id).group_by(Alert.severity)
     ).all()
     alerts_by_severity = {row[0]: int(row[1]) for row in severity_rows}
 
     status_rows = db.execute(
-        select(Alert.status, func.count(Alert.id)).group_by(Alert.status)
+        select(Alert.status, func.count(Alert.id)).where(Alert.tenant_id == tenant_id).group_by(Alert.status)
     ).all()
     alerts_by_status = {row[0]: int(row[1]) for row in status_rows}
 
     attack_rows = db.execute(
-        select(Alert.attack_type, func.count(Alert.id)).group_by(
+        select(Alert.attack_type, func.count(Alert.id)).where(Alert.tenant_id == tenant_id).group_by(
             Alert.attack_type
         )
     ).all()
@@ -62,6 +64,7 @@ def get_dashboard_stats(
 
     recent_orm = db.scalars(
         select(Alert)
+        .where(Alert.tenant_id == tenant_id)
         .order_by(Alert.created_at.desc(), Alert.id.desc())
         .limit(recent_limit)
     ).all()
@@ -81,20 +84,23 @@ def get_dashboard_stats(
 def get_dashboard_activity(
     db: Session,
     limit: int = 20,
+    tenant_id: int = 1,
 ) -> DashboardActivityResponse:
     """Return recent persisted flows and detection events for the SOC feed."""
-    total_flows = db.scalar(select(func.count(NetworkFlow.id))) or 0
+    total_flows = db.scalar(select(func.count(NetworkFlow.id)).where(NetworkFlow.tenant_id == tenant_id)) or 0
     total_detections = (
-        db.scalar(select(func.count(DetectionEvent.id))) or 0
+        db.scalar(select(func.count(DetectionEvent.id)).where(DetectionEvent.tenant_id == tenant_id)) or 0
     )
 
     flow_rows = db.scalars(
         select(NetworkFlow)
+        .where(NetworkFlow.tenant_id == tenant_id)
         .order_by(NetworkFlow.last_seen.desc(), NetworkFlow.id.desc())
         .limit(limit)
     ).all()
     detection_rows = db.scalars(
         select(DetectionEvent)
+        .where(DetectionEvent.tenant_id == tenant_id)
         .order_by(
             DetectionEvent.detected_at.desc(),
             DetectionEvent.id.desc(),
