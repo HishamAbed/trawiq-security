@@ -5,5 +5,8 @@ from app.db.models.detection_event import DetectionEvent
 from app.db.models.flow import NetworkFlow
 from app.db.models.sensor import Sensor
 from app.db.models.tenant import Tenant
+from app.db.models.tenant_user import TenantUser
+from app.db.models.sensor_credential import SensorCredential
+from app.db.models.sensor_enrollment import SensorEnrollmentToken
 
-__all__ = ["Alert", "DetectionEvent", "NetworkFlow", "Sensor", "Tenant"]
+__all__ = ["Alert", "DetectionEvent", "NetworkFlow", "Sensor", "Tenant", "TenantUser", "SensorCredential", "SensorEnrollmentToken"]
