@@ -458,6 +458,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
         <label>Network interface<select id="interfaceSelect"><option value="">No interfaces reported</option></select></label>
         <div class="sensor-meta" id="sensorInterfaceMeta">Start the sensor agent to discover Wi-Fi, Ethernet and other available adapters.</div>
         <button id="applyInterface" class="primary sensor-apply" type="button" disabled>Apply capture interface</button>
+        <button id="revokeSensorCredential" class="ghost small" type="button" disabled>Revoke selected sensor key</button>
         <button id="generateEnrollmentCode" class="ghost" type="button">Generate one-time sensor enrollment code</button>
         <div id="enrollmentCodePanel" class="sensor-meta" hidden>
           <strong>One-time code (valid for 15 minutes):</strong>
@@ -848,6 +849,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     }
 
     renderSelectedSensor();
+    $("revokeSensorCredential").disabled = !selectedSensor();
     renderLivePacketMonitor();
     renderOverviewWidgets();
   }
@@ -1553,6 +1555,28 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     finally { window.location.replace("/"); }
   }
 
+  async function revokeSelectedSensorCredential() {
+    const sensor = selectedSensor();
+    if (!sensor) return;
+    if (!window.confirm("Revoke the credential for " + sensor.sensor_id + "? The agent will stop authenticating until it is re-enrolled.")) return;
+    const button = $("revokeSensorCredential");
+    button.disabled = true;
+    try {
+      const response = await fetch("/api/v1/sensors/" + encodeURIComponent(sensor.sensor_id) + "/revoke", {
+        method: "POST",
+        credentials: "same-origin"
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Could not revoke sensor credential.");
+      setStatus("Sensor credential revoked. Generate a new enrollment code to reconnect this device.", "ok");
+      await refresh();
+    } catch (error) {
+      setStatus(error.message || "Sensor revocation failed.", "error");
+    } finally {
+      button.disabled = !selectedSensor();
+    }
+  }
+
   async function generateSensorEnrollmentCode() {
     const button = $("generateEnrollmentCode");
     button.disabled = true;
@@ -1611,6 +1635,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
   }
 
   $("generateEnrollmentCode").addEventListener("click", generateSensorEnrollmentCode);
+  $("revokeSensorCredential").addEventListener("click", revokeSelectedSensorCredential);
   $("copyEnrollmentCode").addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText($("enrollmentCodeValue").textContent);
