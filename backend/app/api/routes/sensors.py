@@ -38,11 +38,15 @@ def _available_interfaces(sensor: Sensor) -> dict[str, dict]:
 )
 def sensor_heartbeat(
     payload: SensorHeartbeatRequest,
+    request: Request,
     db: Session = Depends(get_database_session),
     tenant_id: int = Depends(get_current_tenant_id),
 ) -> SensorHeartbeatResponse:
     """Register or refresh one sensor and return its requested capture adapter."""
-    authenticated_sensor_id = getattr(request.state, "sensor_id", None)\n    if authenticated_sensor_id and authenticated_sensor_id != payload.sensor_id:\n        raise HTTPException(status_code=403, detail="Sensor credential does not match the supplied sensor ID.")\n    interfaces = [item.model_dump() for item in payload.interfaces]
+    authenticated_sensor_id = getattr(request.state, "sensor_id", None)
+    if authenticated_sensor_id and authenticated_sensor_id != payload.sensor_id:
+        raise HTTPException(status_code=403, detail="Sensor credential does not match the supplied sensor ID.")
+    interfaces = [item.model_dump() for item in payload.interfaces]
     available_names = {
         item["name"] for item in interfaces if item.get("can_capture", True)
     }
