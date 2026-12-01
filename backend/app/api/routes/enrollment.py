@@ -123,3 +123,25 @@ def enroll_sensor(
         "sensor_key": device_key,
         "message": "Sensor enrolled. Store this key securely; it will not be shown again.",
     }
+
+
+@router.post("/{sensor_id}/revoke", status_code=status.HTTP_200_OK)
+def revoke_sensor_credential(
+    sensor_id: str,
+    request: Request,
+    db: Session = Depends(get_database_session),
+    tenant_id: int = Depends(get_current_tenant_id),
+):
+    """Revoke a device key without exposing or returning its stored hash."""
+    if getattr(request.state, "user_role", None) not in {"customer", "operator"}:
+        raise HTTPException(status_code=403, detail="Customer login required.")
+    credential = db.scalar(select(SensorCredential).where(
+        SensorCredential.sensor_id == sensor_id,
+        SensorCredential.tenant_id == tenant_id,
+    ))
+    if credential is None:
+        raise HTTPException(status_code=404, detail="Sensor credential not found.")
+    if credential.revoked_at is None:
+        credential.revoked_at = utc_now()
+        db.commit()
+    return {"sensor_id": sensor_id, "revoked": True}
