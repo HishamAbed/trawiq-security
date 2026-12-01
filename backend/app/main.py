@@ -67,24 +67,10 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         elif path in INGEST_PATHS and method == "POST":
             supplied_device_key = request.headers.get("x-trawiq-sensor-key", "")
             if supplied_device_key:
-                try:
-                    with get_session_factory()() as db:
-                        credential = db.query(SensorCredential).filter(
-                            SensorCredential.credential_hash == hash_secret(supplied_device_key),
-                            SensorCredential.revoked_at.is_(None),
-                        ).first()
-                        if credential:
-                            credential.last_used_at = utc_now()
-                            db.commit()
-                            request.state.tenant_id = credential.tenant_id
-                            request.state.sensor_id = credential.sensor_id
-                            request.state.user_role = "sensor"
-                            response = await call_next(request)
-                        else:
-                            response = JSONResponse(status_code=401, content={"detail": "Invalid or revoked sensor credential."})
-                except Exception:
-                    logger.exception("Sensor credential verification failed")
-                    response = JSONResponse(status_code=503, content={"detail": "Sensor authentication is temporarily unavailable."})
+                # The tenant dependency validates and resolves this key using the
+                # same database session as the endpoint, then binds its sensor ID.
+                request.state.sensor_key = supplied_device_key
+                response = await call_next(request)
             else:
                 expected = settings.ingest_api_key or ""
                 supplied = request.headers.get("x-trawiq-ingest-key", "")
