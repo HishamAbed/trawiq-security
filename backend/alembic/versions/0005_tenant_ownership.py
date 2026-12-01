@@ -39,7 +39,7 @@ def upgrade() -> None:
     for table in ("sensors", "network_flows", "detection_events", "alerts"):
         op.add_column(
             table,
-            sa.Column("tenant_id", sa.Integer(), nullable=True),
+            sa.Column("tenant_id", sa.Integer(), nullable=True, server_default="1"),
         )
         op.execute(sa.text(f"UPDATE {table} SET tenant_id = 1 WHERE tenant_id IS NULL"))
         with op.batch_alter_table(table) as batch_op:
