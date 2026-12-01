@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#040a18">
-<meta name="description" content="Secure operator sign-in for TRAWIQ Security SOC">
+<meta name="description" content="Secure customer and operator sign-in for TRAWIQ Security SOC">
 <title>Sign in | TRAWIQ Security</title>
 <style>
 :root{color-scheme:dark;--text:#e6f1ff;--muted:#8aa3c4;--cyan:#2ee6ff;--red:#ff3b4f}
@@ -80,15 +80,15 @@ body{
 </section>
 <section class="form-side">
 <h2>Welcome back</h2>
-<p class="intro">Sign in with your authorized operator credentials.</p>
+<p class="intro">Sign in with your platform operator username or customer email.</p>
 <!-- method="post" keeps credentials out of the URL even if the script has not loaded yet. -->
 <form id="loginForm" method="post" autocomplete="on">
-<div class="field"><label for="username">OPERATOR USERNAME</label><input id="username" name="username" autocomplete="username" required maxlength="128" placeholder="Enter your username"></div>
+<div class="field"><label for="username">USERNAME OR CUSTOMER EMAIL</label><input id="username" name="username" autocomplete="username" required maxlength="128" placeholder="Enter username or email"></div>
 <div class="field"><label for="password">PASSWORD</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024" placeholder="Enter your password"></div>
 <button class="submit" id="submit" type="submit">SECURE SIGN IN&nbsp; →</button>
 <p class="message" id="message" role="alert" aria-live="polite"></p>
 </form>
-<div class="secure"><span class="lock">⌑</span><span>Protected operator session · Encrypted HTTPS in hosted production</span></div>
+<div class="secure"><span class="lock">⌑</span><span>Protected customer / operator session · Encrypted HTTPS in hosted production</span></div>
 </section>
 </div>
 <script>
@@ -133,7 +133,7 @@ body{
     button.textContent = buttonLabel;
   });
 
-  // An operator who is already signed in goes straight to the dashboard.
+  // An authenticated customer or operator goes straight to the dashboard.
   fetch("/auth/me", {credentials: "same-origin"})
     .then(response => { if (response.ok) location.replace("/dashboard"); })
     .catch(() => {});
