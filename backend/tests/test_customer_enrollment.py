@@ -97,6 +97,30 @@ def test_customer_login_enrolls_sensor_with_single_use_device_key(
     )
     assert after_revoke.status_code == 401
 
+    renewed_code = client.post("/api/v1/sensors/enrollment-codes", json={}).json()["enrollment_code"]
+    renewed = client.post(
+        "/api/v1/sensors/enroll",
+        json={
+            "enrollment_code": renewed_code,
+            "sensor_id": "alpha-windows-pc",
+            "hostname": "ALPHA-PC",
+        },
+    )
+    assert renewed.status_code == 201
+    new_device_key = renewed.json()["sensor_key"]
+    old_key_rejected = client.post(
+        "/api/v1/sensors/heartbeat",
+        json=heartbeat,
+        headers={"X-TRAWIQ-SENSOR-KEY": device_key},
+    )
+    assert old_key_rejected.status_code == 401
+    new_key_accepted = client.post(
+        "/api/v1/sensors/heartbeat",
+        json=heartbeat,
+        headers={"X-TRAWIQ-SENSOR-KEY": new_device_key},
+    )
+    assert new_key_accepted.status_code == 200
+
     revoked = client.get("/api/v1/sensors")
     assert revoked.status_code == 200
     assert [item["sensor_id"] for item in revoked.json()["items"]] == ["alpha-windows-pc"]
