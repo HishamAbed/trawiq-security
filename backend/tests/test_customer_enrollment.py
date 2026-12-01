@@ -88,6 +88,15 @@ def test_customer_login_enrolls_sensor_with_single_use_device_key(
     )
     assert rejected.status_code == 403
 
+    revocation = client.post("/api/v1/sensors/alpha-windows-pc/revoke")
+    assert revocation.status_code == 200
+    after_revoke = client.post(
+        "/api/v1/sensors/heartbeat",
+        json=heartbeat,
+        headers={"X-TRAWIQ-SENSOR-KEY": device_key},
+    )
+    assert after_revoke.status_code == 401
+
     revoked = client.get("/api/v1/sensors")
     assert revoked.status_code == 200
     assert [item["sensor_id"] for item in revoked.json()["items"]] == ["alpha-windows-pc"]
