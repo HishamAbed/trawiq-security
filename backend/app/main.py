@@ -13,7 +13,7 @@ from app.api.routes.auth import router as auth_router
 from app.api.routes.dashboard import router as dashboard_router
 from app.api.routes.detections import router as detections_router
 from app.api.routes.flows import router as flows_router
-from app.api.routes.health import router as health_router
+from app.api.routes.health import router as health_router\nfrom app.api.routes.enrollment import router as enrollment_router
 from app.api.routes.sensors import router as sensors_router
 from app.core.auth import SESSION_COOKIE_NAME, verify_identity_session_token
 from app.core.config import Settings, get_settings
@@ -160,7 +160,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     application.include_router(detections_router)
     application.include_router(alerts_router)
     application.include_router(dashboard_router)
-    application.include_router(sensors_router)
+    application.include_router(sensors_router)\n    application.include_router(enrollment_router)
     return application
 
 
