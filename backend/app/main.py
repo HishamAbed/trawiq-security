@@ -15,15 +15,10 @@ from app.api.routes.detections import router as detections_router
 from app.api.routes.flows import router as flows_router
 from app.api.routes.health import router as health_router
 from app.api.routes.enrollment import router as enrollment_router
-from app.api.routes.enrollment import router as enrollment_router
 from app.api.routes.sensors import router as sensors_router
 from app.core.auth import SESSION_COOKIE_NAME, verify_identity_session_token
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
-from app.db.session import get_session_factory
-from app.db.models.sensor_credential import SensorCredential
-from app.db.base import utc_now
-from app.services.identity import hash_secret
 from app.db.session import get_session_factory
 from app.db.models.sensor_credential import SensorCredential
 from app.db.base import utc_now
