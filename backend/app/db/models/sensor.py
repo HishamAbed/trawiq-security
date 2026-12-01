@@ -15,7 +15,7 @@ class Sensor(Base):
     __tablename__ = "sensors"
 
     sensor_id: Mapped[str] = mapped_column(String(128), primary_key=True)
-    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False, index=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False, index=True, server_default="1")
     hostname: Mapped[str] = mapped_column(String(255), nullable=False)
     interfaces: Mapped[list[dict[str, Any]]] = mapped_column(
         JSON, nullable=False, default=list
