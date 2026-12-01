@@ -85,6 +85,10 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
                         content={"detail": "Authentication required."},
                     )
             else:
+                # Existing operator account owns the legacy workspace. Customer
+                # sessions will provide their own tenant identity in the next stage.
+                request.state.tenant_id = 1
+                request.state.user_role = "operator"
                 origin = request.headers.get("origin")
                 host = request.headers.get("host", "").lower()
                 if method in {"POST", "PUT", "PATCH", "DELETE"} and origin:
