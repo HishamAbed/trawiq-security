@@ -27,7 +27,7 @@ def upgrade() -> None:
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.ForeignKeyConstraint(["tenant_id"], ["tenants.id"], ondelete="CASCADE"),
-        sa.UniqueConstraint("tenant_id", "email", name="uq_tenant_users_email"),
+        sa.UniqueConstraint("email", name="uq_tenant_users_email"),
     )
     op.create_index("ix_tenant_users_tenant_id", "tenant_users", ["tenant_id"])
 
