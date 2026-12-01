@@ -384,6 +384,7 @@ def _ingest_detections(
             )
         else:
             orm_event = DetectionEvent(
+                tenant_id=tenant_id,
                 external_event_id=item.external_event_id,
                 flow_id=flow_ctx.flow_id,
                 external_flow_id=flow_ctx.external_flow_id,
