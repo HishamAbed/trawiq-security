@@ -4,7 +4,7 @@ import time
 from collections import defaultdict, deque
 from threading import Lock
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -60,7 +60,7 @@ def login(
     payload: LoginRequest,
     request: Request,
     response: Response,
-    db: Session = __import__("fastapi").Depends(get_database_session),
+    db: Session = Depends(get_database_session),
 ) -> LoginResponse:
     """Authenticate either the configured operator or an active tenant user."""
     settings: Settings = request.app.state.settings
