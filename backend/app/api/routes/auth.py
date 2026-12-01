@@ -107,7 +107,7 @@ def login(
 def create_customer(
     payload: CustomerCreateRequest,
     request: Request,
-    db: Session = __import__("fastapi").Depends(get_database_session),
+    db: Session = Depends(get_database_session),
 ):
     """Provision a customer workspace and its first login; operator only."""
     if getattr(request.state, "user_role", None) != "operator":
