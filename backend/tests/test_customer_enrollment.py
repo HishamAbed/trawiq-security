@@ -48,9 +48,11 @@ def test_customer_login_enrolls_sensor_with_single_use_device_key(
     device_key = enrolled.json()["sensor_key"]
     assert len(device_key) > 40
 
-    db_session.add(Tenant(id=2, name="Customer Beta", slug="customer-beta"))
+    beta_tenant = Tenant(name="Customer Beta", slug="customer-beta")
+    db_session.add(beta_tenant)
+    db_session.flush()
     db_session.add(Sensor(
-        tenant_id=2,
+        tenant_id=beta_tenant.id,
         sensor_id="beta-foreign-pc",
         hostname="BETA-PC",
         interfaces=[{"name": "Ethernet", "can_capture": True}],
