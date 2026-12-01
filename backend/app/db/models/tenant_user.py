@@ -23,4 +23,4 @@ class TenantUser(Base):
         DateTime(timezone=True), nullable=False, default=utc_now
     )
 
-    __table_args__ = (UniqueConstraint("tenant_id", "email", name="uq_tenant_users_email"),)
+    __table_args__ = (UniqueConstraint("email", name="uq_tenant_users_email"),)
