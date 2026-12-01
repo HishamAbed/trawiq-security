@@ -115,6 +115,7 @@ class ResolvedFlowContext:
 def ingest_flows(
     db: Session,
     flow_records: list[FlowRecordIn],
+    tenant_id: int = 1,
 ) -> FlowIngestionResponse:
     """Validate and persist a batch of normalized network flows idempotently.
 
@@ -143,6 +144,7 @@ def ingest_flows(
     if ext_ids:
         rows = db.scalars(
             select(NetworkFlow.external_flow_id).where(
+                NetworkFlow.tenant_id == tenant_id,
                 NetworkFlow.external_flow_id.in_(ext_ids)
             )
         ).all()
@@ -161,6 +163,7 @@ def ingest_flows(
             seen_in_batch.add(ext_id)
 
         orm_flow = NetworkFlow(
+            tenant_id=tenant_id,
             external_flow_id=ext_id,
             src_ip=record.src_ip,
             dst_ip=record.dst_ip,
@@ -207,6 +210,7 @@ def _resolve_flow_reference(
     db: Session,
     flow_id: int | None,
     external_flow_id: str | None,
+    tenant_id: int = 1,
 ) -> ResolvedFlowContext:
     """Resolve and validate flow references against persisted NetworkFlows.
 
@@ -222,7 +226,7 @@ def _resolve_flow_reference(
     """
     if flow_id is not None:
         flow = db.get(NetworkFlow, flow_id)
-        if flow is None:
+        if flow is None or flow.tenant_id != tenant_id:
             raise FlowReferenceError(
                 f"Referenced flow_id={flow_id} does not exist."
             )
@@ -252,6 +256,7 @@ def _resolve_flow_reference(
     if external_flow_id is not None:
         flow = db.scalar(
             select(NetworkFlow).where(
+                NetworkFlow.tenant_id == tenant_id,
                 NetworkFlow.external_flow_id == external_flow_id
             )
         )
@@ -287,6 +292,7 @@ def _ingest_detections(
     source: DetectionSource,
     events: list[RuleDetectionIn] | list[MLDetectionIn],
     alert_engine: AlertEngine,
+    tenant_id: int = 1,
 ) -> DetectionIngestionResponse:
     """Shared transactional ingestion pipeline for Rules and ML detection events.
 
@@ -317,6 +323,7 @@ def _ingest_detections(
     if ext_event_ids:
         rows = db.scalars(
             select(DetectionEvent.external_event_id).where(
+                DetectionEvent.tenant_id == tenant_id,
                 DetectionEvent.external_event_id.in_(ext_event_ids)
             )
         ).all()
@@ -342,7 +349,7 @@ def _ingest_detections(
 
         # FlowReferenceError propagates to the caller which will rollback + 422.
         flow_ctx = _resolve_flow_reference(
-            db, item.flow_id, item.external_flow_id
+            db, item.flow_id, item.external_flow_id, tenant_id
         )
         flow = flow_ctx.flow
 
@@ -352,6 +359,7 @@ def _ingest_detections(
 
         if isinstance(item, RuleDetectionIn):
             orm_event = DetectionEvent(
+                tenant_id=tenant_id,
                 external_event_id=item.external_event_id,
                 flow_id=flow_ctx.flow_id,
                 external_flow_id=flow_ctx.external_flow_id,
@@ -456,15 +464,17 @@ def ingest_rule_detections(
     db: Session,
     events: list[RuleDetectionIn],
     alert_engine: AlertEngine,
+    tenant_id: int = 1,
 ) -> DetectionIngestionResponse:
     """Ingest a batch of Rules Detection events."""
-    return _ingest_detections(db, DetectionSource.RULES, events, alert_engine)
+    return _ingest_detections(db, DetectionSource.RULES, events, alert_engine, tenant_id)
 
 
 def ingest_ml_detections(
     db: Session,
     events: list[MLDetectionIn],
     alert_engine: AlertEngine,
+    tenant_id: int = 1,
 ) -> DetectionIngestionResponse:
     """Ingest a batch of ML Detection events."""
-    return _ingest_detections(db, DetectionSource.ML, events, alert_engine)
+    return _ingest_detections(db, DetectionSource.ML, events, alert_engine, tenant_id)
