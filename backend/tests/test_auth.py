@@ -105,7 +105,7 @@ def test_public_customer_registration_and_operator_user_directory(
     assert customer_login.json()["username"] == "trawiq-test"
     anonymous_client.post("/auth/logout")
     email_login = anonymous_client.post("/auth/login", json={"username": "new-customer@example.com", "password": "StrongPass123!"})
-    assert email_login.status_code == 401
+    assert email_login.status_code == 422
     assert anonymous_client.get("/auth/users").status_code == 403
 
     anonymous_client.post(
