@@ -4,7 +4,7 @@ import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -171,6 +171,8 @@ def start_sensor_pairing(
     db: Session = Depends(get_database_session),
 ):
     """Create a short-lived pairing transaction for the desktop agent."""
+    now = utc_now()
+    db.execute(delete(SensorPairingSession).where(SensorPairingSession.expires_at < now))
     pairing_id = secrets.token_urlsafe(32)
     poll_secret = secrets.token_urlsafe(32)
     db.add(SensorPairingSession(
