@@ -14,10 +14,20 @@ def upgrade() -> None:
     op.add_column("tenant_users", sa.Column("username", sa.String(length=80), nullable=True))
     # Existing customers receive a deterministic username based on their row ID.
     op.execute("UPDATE tenant_users SET username = 'user_' || id WHERE username IS NULL")
-    op.alter_column("tenant_users", "username", existing_type=sa.String(length=80), nullable=False)
-    op.create_unique_constraint("uq_tenant_users_username", "tenant_users", ["username"])
+    # Batch mode recreates the table on SQLite and uses normal ALTER on PostgreSQL.
+    with op.batch_alter_table("tenant_users") as batch_op:
+        batch_op.alter_column(
+            "username",
+            existing_type=sa.String(length=80),
+            nullable=False,
+        )
+        batch_op.create_unique_constraint(
+            "uq_tenant_users_username",
+            ["username"],
+        )
 
 
 def downgrade() -> None:
-    op.drop_constraint("uq_tenant_users_username", "tenant_users", type_="unique")
-    op.drop_column("tenant_users", "username")
+    with op.batch_alter_table("tenant_users") as batch_op:
+        batch_op.drop_constraint("uq_tenant_users_username", type_="unique")
+        batch_op.drop_column("username")
