@@ -27,7 +27,7 @@ def test_customer_login_enrolls_sensor_with_single_use_device_key(
     client.post("/auth/logout")
     login = client.post(
         "/auth/login",
-        json={"email": "owner@alpha.example", "password": "a-long-customer-password-123"},
+        json={"username": created.json()["username"], "account_type": "user", "password": "a-long-customer-password-123"},
     )
     assert login.status_code == 200
     assert client.get("/auth/me").json()["role"] == "customer"
