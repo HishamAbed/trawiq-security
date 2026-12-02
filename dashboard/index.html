@@ -114,12 +114,16 @@ header{
 
 /* Account menu */
 .user-menu{position:relative}
+.account-trigger{display:flex;align-items:center;gap:9px;list-style:none;cursor:pointer;padding:4px 7px 4px 10px;border:1px solid #244469;border-radius:999px;background:rgba(8,26,54,.72);color:#e5f2ff;transition:border-color .18s,background .18s}
+.account-trigger:hover,.user-menu[open] .account-trigger{border-color:#3b82c4;background:rgba(15,45,82,.9)}
+.account-trigger::-webkit-details-marker{display:none}
+.account-name{display:block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:750;letter-spacing:.01em}
 .avatar{
-  display:grid;place-items:center;width:38px;height:38px;list-style:none;cursor:pointer;border-radius:50%;
-  background:radial-gradient(circle at 50% 35%,#1d4e8a,#0b2346);border:1px solid #2b6ab0;box-shadow:0 0 14px rgba(56,189,248,.35);
+  display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;list-style:none;border-radius:50%;
+  background:radial-gradient(circle at 50% 35%,#1d4e8a,#0b2346);border:1px solid #2b6ab0;box-shadow:0 0 14px rgba(56,189,248,.25);
 }
-.avatar::-webkit-details-marker{display:none}
-.avatar svg{width:20px;height:20px;fill:#dbeafe;stroke:none}
+.avatar svg{width:19px;height:19px;fill:#dbeafe;stroke:none}
+@media(max-width:640px){.account-trigger{gap:6px;padding:3px 5px 3px 8px}.account-name{max-width:82px;font-size:11px}.avatar{width:31px;height:31px;flex-basis:31px}}
 .user-pop{
   position:absolute;right:0;top:calc(100% + 10px);z-index:90;display:grid;gap:10px;width:230px;padding:14px;
   background:#081a36;border:1px solid #20497c;border-radius:12px;box-shadow:0 22px 50px rgba(0,0,0,.6);
@@ -506,7 +510,10 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
       </div>
     </details>
     <details class="user-menu">
-      <summary class="avatar" title="Account"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></summary>
+      <summary class="account-trigger" title="Account menu">
+        <span class="account-name" id="headerAccountName">Account</span>
+        <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span>
+      </summary>
       <div class="user-pop">
         <label>Auto refresh<select id="autoRefresh"><option value="15" selected>Every 15 seconds</option><option value="30">Every 30 seconds</option><option value="60">Every minute</option><option value="0">Off</option></select></label>
         <button class="primary" id="refresh" type="button">Refresh telemetry ↻</button>
@@ -1705,6 +1712,9 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
       const response = await fetch("/auth/me", {credentials: "same-origin"});
       if (!response.ok) return;
       const user = await response.json();
+      const accountName = String(user.username || user.full_name || "Account").trim();
+      $("headerAccountName").textContent = accountName || "Account";
+      $("headerAccountName").title = accountName || "Account";
       const isOperator = user.role === "operator";
       $("operatorCustomerTools").hidden = !isOperator;
       $("userManagementNavLink").hidden = !isOperator;
