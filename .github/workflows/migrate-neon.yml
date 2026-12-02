@@ -26,8 +26,10 @@ jobs:
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
-      - name: Check out selected branch
+      - name: Check out production migration code from main
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Validate database secret is configured
         shell: bash
