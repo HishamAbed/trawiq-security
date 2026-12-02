@@ -230,7 +230,7 @@ def poll_sensor_pairing(
 ):
     """Let only the originating agent retrieve its authorized, short-lived code."""
     pairing = db.get(SensorPairingSession, pairing_id)
-    if pairing is None or pairing.expires_at <= utc_now():
+    if pairing is None or _pairing_expired(pairing):
         raise HTTPException(status_code=404, detail="Pairing request expired.")
     if not secrets.compare_digest(pairing.poll_secret_hash, hash_secret(payload.poll_secret)):
         raise HTTPException(status_code=403, detail="Invalid pairing request.")
