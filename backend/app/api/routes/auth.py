@@ -30,8 +30,7 @@ _MAX_LOGIN_ATTEMPTS = 5
 
 
 class LoginRequest(BaseModel):
-    username: str | None = Field(default=None, min_length=1, max_length=320)
-    email: str | None = Field(default=None, min_length=3, max_length=320)
+    username: str = Field(min_length=1, max_length=32, pattern=r"^[a-zA-Z0-9_.-]+$")
     password: str = Field(min_length=1, max_length=1024)
 
 
@@ -99,7 +98,7 @@ def login(
         if len(attempts) >= _MAX_LOGIN_ATTEMPTS:
             raise HTTPException(status_code=429, detail="Too many failed sign-in attempts. Try again in 15 minutes.")
 
-    username = (payload.username or payload.email or "").strip()
+    username = payload.username.strip()
     if (
         settings.admin_username
         and settings.admin_password
