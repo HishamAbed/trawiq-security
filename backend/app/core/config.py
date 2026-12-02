@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     admin_password: str | None = None
     session_secret: str | None = None
     ingest_api_key: str | None = None
+    resend_api_key: str | None = None
+    password_reset_from_email: str = "TRAWIQ Security <onboarding@resend.dev>"
+    public_app_url: str = "https://trawiq-security.vercel.app"
     session_duration_seconds: int = Field(default=28800, ge=300, le=604800)
 
     database_url: str | None = Field(
