@@ -122,7 +122,7 @@ def login(
     _set_session(response, token, settings)
     with _LOGIN_LOCK:
         _LOGIN_ATTEMPTS.pop(client_ip, None)
-    return LoginResponse(authenticated=True, username=user.email)
+    return LoginResponse(authenticated=True, username=user.username)
 
 
 @router.post("/register", status_code=201)
@@ -269,6 +269,7 @@ def list_registered_users(
                 "id": user.id,
                 "full_name": tenant.name,
                 "email": user.email,
+                "username": user.username,
                 "created_at": user.created_at.isoformat() if user.created_at else None,
             }
             for user, tenant in rows
@@ -296,6 +297,7 @@ def create_customer(
         user = TenantUser(
             tenant_id=tenant.id,
             email=email,
+            username=username,
             password_hash=hash_password(payload.password),
             role="customer",
             is_active=True,
