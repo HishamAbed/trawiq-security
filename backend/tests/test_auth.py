@@ -81,3 +81,52 @@ def test_session_signature_and_expiration(test_settings):
     assert verify_session_token(token, test_settings, now=1001)
     assert not verify_session_token(token, test_settings, now=1000 + test_settings.session_duration_seconds)
     assert not verify_session_token(token + "tampered", test_settings, now=1001)
+
+
+def test_public_customer_registration_and_operator_user_directory(
+    anonymous_client: TestClient, test_settings
+):
+    registration = anonymous_client.post(
+        "/auth/register",
+        json={
+            "full_name": "TRAWIQ Test Customer",
+            "email": "new-customer@example.com",
+            "password": "StrongPass123!",
+            "confirm_password": "StrongPass123!",
+        },
+    )
+    assert registration.status_code == 201
+    assert "httponly" in registration.headers["set-cookie"].lower()
+    assert anonymous_client.get("/auth/me").json()["role"] == "customer"
+    assert anonymous_client.get("/auth/users").status_code == 403
+
+    anonymous_client.post(
+        "/auth/logout",
+    )
+    admin_login = anonymous_client.post(
+        "/auth/login",
+        json={
+            "username": test_settings.admin_username,
+            "password": test_settings.admin_password,
+        },
+    )
+    assert admin_login.status_code == 200
+    directory = anonymous_client.get("/auth/users")
+    assert directory.status_code == 200
+    payload = directory.json()
+    assert payload["total_users"] >= 1
+    assert any(user["email"] == "new-customer@example.com" for user in payload["users"])
+
+
+def test_public_registration_rejects_password_mismatch(anonymous_client: TestClient):
+    response = anonymous_client.post(
+        "/auth/register",
+        json={
+            "full_name": "Mismatch Customer",
+            "email": "mismatch@example.com",
+            "password": "StrongPass123!",
+            "confirm_password": "DifferentPass123!",
+        },
+    )
+    assert response.status_code == 422
+

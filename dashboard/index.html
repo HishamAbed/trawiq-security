@@ -125,6 +125,12 @@ header{
   background:#081a36;border:1px solid #20497c;border-radius:12px;box-shadow:0 22px 50px rgba(0,0,0,.6);
 }
 .user-pop label{display:grid;gap:5px;color:var(--muted);font-size:11px}
+.user-count-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #1d4775;border-radius:9px;background:#07172d;color:#9fb8d5;font-size:11px}
+.user-count-card strong{color:#62e9ff;font-size:22px;font-variant-numeric:tabular-nums}
+.user-directory-wrap{max-height:260px;max-width:100%;overflow:auto}
+.user-directory-table{min-width:420px}
+.user-directory-table th,.user-directory-table td{padding:8px;font-size:10px}
+
 .user-pop select,.user-pop button{width:100%;min-width:0}
 
 /* ---------- 4. Layout & KPI cards ---------- */
@@ -474,13 +480,16 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
         <label>Auto refresh<select id="autoRefresh"><option value="15" selected>Every 15 seconds</option><option value="30">Every 30 seconds</option><option value="60">Every minute</option><option value="0">Off</option></select></label>
         <button class="primary" id="refresh" type="button">Refresh telemetry ↻</button>
         <div id="operatorCustomerTools" hidden class="sensor-meta">
-          <strong>Platform operator · Create customer</strong>
-          <label>Customer name<input id="newCustomerName" maxlength="160" placeholder="Company name"></label>
-          <label>Workspace slug<input id="newCustomerSlug" maxlength="80" placeholder="company-name"></label>
-          <label>Customer email<input id="newCustomerEmail" type="email" maxlength="320" placeholder="admin@company.com"></label>
-          <label>Temporary password<input id="newCustomerPassword" type="password" minlength="12" maxlength="256" placeholder="At least 12 characters"></label>
-          <button id="createCustomerButton" class="primary" type="button">Create customer account</button>
-          <div id="createCustomerResult" aria-live="polite"></div>
+          <strong>Platform operator · User Management</strong>
+          <div class="user-count-card"><span>Total Registered Users</span><strong id="registeredUserCount">—</strong></div>
+          <div class="table-wrap user-directory-wrap">
+            <table class="user-directory-table">
+              <thead><tr><th>Full Name</th><th>Email</th></tr></thead>
+              <tbody id="registeredUsersBody"><tr><td class="empty" colspan="2">Loading registered users…</td></tr></tbody>
+            </table>
+          </div>
+          <button id="refreshUsersButton" class="ghost small" type="button">Refresh users</button>
+          <div id="userDirectoryMessage" aria-live="polite"></div>
         </div>
         <button id="logoutButton" class="ghost" type="button">Sign out ↗</button>
       </div>
@@ -1610,30 +1619,35 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     }
   }
 
-  async function createCustomerAccount() {
-    const button = $("createCustomerButton");
-    button.disabled = true;
-    $("createCustomerResult").textContent = "Creating customer account…";
+  async function loadRegisteredUsers() {
+    const count = $("registeredUserCount");
+    const body = $("registeredUsersBody");
+    const message = $("userDirectoryMessage");
+    count.textContent = "…";
+    body.replaceChildren();
+    const loading = body.insertRow().insertCell();
+    loading.colSpan = 2; loading.className = "empty"; loading.textContent = "Loading registered users…";
     try {
-      const response = await fetch("/auth/customers", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({
-          name: $("newCustomerName").value.trim(),
-          slug: $("newCustomerSlug").value.trim().toLowerCase(),
-          email: $("newCustomerEmail").value.trim(),
-          password: $("newCustomerPassword").value
-        })
-      });
+      const response = await fetch("/auth/users", {credentials:"same-origin"});
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.detail || "Could not create customer account.");
-      $("createCustomerResult").textContent = "Customer created: " + payload.email + " · Workspace: " + payload.slug;
-      $("newCustomerPassword").value = "";
-    } catch (error) {
-      $("createCustomerResult").textContent = error.message || "Customer creation failed.";
-    } finally {
-      button.disabled = false;
+      if (!response.ok) throw new Error(payload.detail || "Could not load registered users.");
+      count.textContent = String(payload.total_users ?? payload.users.length);
+      body.replaceChildren();
+      if (!payload.users.length) {
+        const row=body.insertRow(), cell=row.insertCell(); cell.colSpan=2; cell.className="empty"; cell.textContent="No users have registered yet.";
+      } else {
+        for (const user of payload.users) {
+          const row=body.insertRow();
+          const name=row.insertCell(); name.textContent=user.full_name || "—";
+          const email=row.insertCell(); email.textContent=user.email || "—";
+        }
+      }
+      message.textContent = "";
+    } catch(error) {
+      count.textContent = "—";
+      body.replaceChildren();
+      const row=body.insertRow(), cell=row.insertCell(); cell.colSpan=2; cell.className="empty"; cell.textContent="User list unavailable.";
+      message.textContent = error.message || "Could not load users.";
     }
   }
 
@@ -1643,6 +1657,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
       if (!response.ok) return;
       const user = await response.json();
       $("operatorCustomerTools").hidden = user.role !== "operator";
+      if (user.role === "operator") await loadRegisteredUsers();
     } catch (_) {}
   }
 
@@ -1656,7 +1671,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
       $("copyEnrollmentCode").textContent = "Select and copy the code";
     }
   });
-  $("createCustomerButton").addEventListener("click", createCustomerAccount);
+  $("refreshUsersButton").addEventListener("click", loadRegisteredUsers);
   loadAccountTools();
 
   $("refresh").addEventListener("click", refresh);

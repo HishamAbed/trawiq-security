@@ -35,6 +35,13 @@ class LoginResponse(BaseModel):
     username: str
 
 
+class PublicRegistrationRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=160)
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=12, max_length=256)
+    confirm_password: str = Field(min_length=12, max_length=256)
+
+
 class CustomerCreateRequest(BaseModel):
     name: str = Field(min_length=2, max_length=160)
     slug: str = Field(min_length=3, max_length=80, pattern=r"^[a-z0-9][a-z0-9-]*[a-z0-9]$")
@@ -101,6 +108,79 @@ def login(
     with _LOGIN_LOCK:
         _LOGIN_ATTEMPTS.pop(client_ip, None)
     return LoginResponse(authenticated=True, username=user.email)
+
+
+@router.post("/register", status_code=201)
+def register_customer(
+    payload: PublicRegistrationRequest,
+    request: Request,
+    db: Session = Depends(get_database_session),
+):
+    """Public self-service registration; every public account is a customer."""
+    settings: Settings = request.app.state.settings
+    if not settings.session_secret:
+        raise HTTPException(status_code=503, detail="Registration is not configured.")
+    full_name = payload.full_name.strip()
+    email = payload.email.strip().lower()
+    if payload.password != payload.confirm_password:
+        raise HTTPException(status_code=422, detail="Passwords do not match.")
+    if len(full_name) < 2:
+        raise HTTPException(status_code=422, detail="Enter your full name.")
+    if db.scalar(select(TenantUser.id).where(TenantUser.email == email)):
+        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+    tenant = Tenant(
+        name=full_name,
+        slug="user-" + secrets.token_hex(8),
+        is_active=True,
+    )
+    db.add(tenant)
+    try:
+        db.flush()
+        user = TenantUser(
+            tenant_id=tenant.id,
+            email=email,
+            password_hash=hash_password(payload.password),
+            role="customer",
+            is_active=True,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="An account with this email already exists.") from exc
+
+    token = create_identity_session_token(str(user.id), user.tenant_id, "customer", settings)
+    response = Response(status_code=201)
+    _set_session(response, token, settings)
+    return {"authenticated": True, "username": user.email, "role": "customer"}
+
+
+@router.get("/users")
+def list_registered_users(
+    request: Request,
+    db: Session = Depends(get_database_session),
+):
+    """Return the platform-wide user directory to the operator only."""
+    if getattr(request.state, "user_role", None) != "operator":
+        raise HTTPException(status_code=403, detail="Only the platform operator can view registered users.")
+    rows = db.execute(
+        select(TenantUser, Tenant)
+        .join(Tenant, Tenant.id == TenantUser.tenant_id)
+        .order_by(TenantUser.created_at.desc(), TenantUser.id.desc())
+    ).all()
+    return {
+        "total_users": len(rows),
+        "users": [
+            {
+                "id": user.id,
+                "full_name": tenant.name,
+                "email": user.email,
+                "created_at": user.created_at.isoformat() if user.created_at else None,
+            }
+            for user, tenant in rows
+        ],
+    }
 
 
 @router.post("/customers", status_code=201)
