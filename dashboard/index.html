@@ -132,7 +132,8 @@ header{
 .user-directory-table th,.user-directory-table td{padding:8px;font-size:10px}
 
 .user-pop select,.user-pop button{width:100%;min-width:0}
-.admin-users-panel{margin:14px 12px 12px;padding:11px;border:1px solid #1d4775;border-radius:11px;background:rgba(5,19,40,.9);overflow:hidden}
+.admin-users-panel{flex:0 0 auto;max-height:30vh;margin:10px 12px;padding:11px;border:1px solid #1d4775;border-radius:11px;background:rgba(5,19,40,.9);overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+#userManagementNavLink[hidden]{display:none}
 .admin-users-panel[hidden]{display:none}
 .admin-users-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;color:#dff8ff;font-size:10px;letter-spacing:.07em}
 .admin-users-heading span{color:#67e8f9;font-size:8px}
@@ -455,6 +456,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     <a href="#detections"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg> AI Detections</a>
     <a href="#hunt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg> Threat Hunt</a>
     <a href="#actions"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg> Actions</a>
+    <a id="userManagementNavLink" href="#operatorCustomerTools" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/></svg> User Management</a>
   </nav>
   <section id="operatorCustomerTools" hidden class="admin-users-panel" aria-label="Admin user management">
     <div class="admin-users-heading">
@@ -852,9 +854,11 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
       $("agentNoticeTitle").textContent = "Sensor Required";
       $("agentNoticeText").textContent = "Follow the installation steps below. No API key or enrollment code is required. The Agent pairs through your signed-in TRAWIQ browser.";
       $("agentDownloadLink").hidden = false;
+      $("agentNotice").querySelector(".agent-install-steps").hidden = false;
       return;
     }
     $("agentDownloadLink").hidden = true;
+    $("agentNotice").querySelector(".agent-install-steps").hidden = true;
     notice.className = "visible " + (online.length ? "connected" : "offline");
     if (online.length) {
       $("agentNoticeTitle").textContent = "Your Sensor Connected";
@@ -1701,8 +1705,10 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
       const response = await fetch("/auth/me", {credentials: "same-origin"});
       if (!response.ok) return;
       const user = await response.json();
-      $("operatorCustomerTools").hidden = user.role !== "operator";
-      if (user.role === "operator") await loadRegisteredUsers();
+      const isOperator = user.role === "operator";
+      $("operatorCustomerTools").hidden = !isOperator;
+      $("userManagementNavLink").hidden = !isOperator;
+      if (isOperator) await loadRegisteredUsers();
     } catch (_) {}
   }
 
