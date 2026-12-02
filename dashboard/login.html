@@ -82,61 +82,69 @@ body{
 <h2>Welcome back</h2>
 <p class="intro">Sign in with your platform operator username or customer email.</p>
 <!-- method="post" keeps credentials out of the URL even if the script has not loaded yet. -->
+<div id="loginPanel">
 <form id="loginForm" method="post" autocomplete="on">
 <div class="field"><label for="username">USERNAME OR CUSTOMER EMAIL</label><input id="username" name="username" autocomplete="username" required maxlength="320" placeholder="Enter username or email"></div>
 <div class="field"><label for="password">PASSWORD</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024" placeholder="Enter your password"></div>
 <button class="submit" id="submit" type="submit">SECURE SIGN IN&nbsp; →</button>
 <p class="message" id="message" role="alert" aria-live="polite"></p>
 </form>
+<button class="submit" id="showRegister" type="button" style="margin-top:8px;background:#0c2a4f;color:#bfefff;box-shadow:none">CREATE NEW USER</button>
+</div>
+<div id="registerPanel" hidden>
+<h2>Create New User</h2>
+<p class="intro">Create your TRAWIQ customer account. You can sign in immediately.</p>
+<form id="registerForm" autocomplete="on">
+<div class="field"><label for="fullName">FULL NAME</label><input id="fullName" name="name" required minlength="2" maxlength="160" autocomplete="name" placeholder="Your full name"></div>
+<div class="field"><label for="registerEmail">EMAIL</label><input id="registerEmail" name="email" type="email" required maxlength="320" autocomplete="email" placeholder="you@example.com"></div>
+<div class="field"><label for="registerPassword">PASSWORD</label><input id="registerPassword" name="new-password" type="password" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"></div>
+<div class="field"><label for="confirmPassword">CONFIRM PASSWORD</label><input id="confirmPassword" name="confirm-password" type="password" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="Re-enter your password"></div>
+<button class="submit" id="registerSubmit" type="submit">CREATE ACCOUNT&nbsp; →</button>
+<p class="message" id="registerMessage" role="alert" aria-live="polite"></p>
+</form>
+<button class="submit" id="showLogin" type="button" style="margin-top:8px;background:#0c2a4f;color:#bfefff;box-shadow:none">BACK TO SIGN IN</button>
+</div>
 <div class="secure"><span class="lock">⌑</span><span>Protected customer / operator session · Encrypted HTTPS in hosted production</span></div>
 </section>
 </div>
 <script>
 (() => {
   "use strict";
-  const form = document.getElementById("loginForm");
-  const button = document.getElementById("submit");
-  const message = document.getElementById("message");
-  const buttonLabel = button.textContent;
-
-  /** FastAPI returns a string for auth errors and a list of objects for validation errors. */
+  const $ = id => document.getElementById(id);
+  const loginPanel = $("loginPanel"), registerPanel = $("registerPanel");
+  $("showRegister").addEventListener("click", () => { loginPanel.hidden = true; registerPanel.hidden = false; $("fullName").focus(); });
+  $("showLogin").addEventListener("click", () => { registerPanel.hidden = true; loginPanel.hidden = false; });
   function errorText(detail) {
     if (typeof detail === "string" && detail) return detail;
     if (Array.isArray(detail) && detail.length) return detail.map(item => (item && item.msg) || String(item)).join(" ");
-    return "Unable to sign in.";
+    return "Unable to complete the request.";
   }
-
-  // Attach the handler immediately so the form can never fall back to a native submission.
-  form.addEventListener("submit", async event => {
+  $("loginForm").addEventListener("submit", async event => {
     event.preventDefault();
-    button.disabled = true;
-    button.textContent = "VERIFYING…";
-    message.textContent = "";
+    const button = $("submit"); button.disabled = true; button.textContent = "VERIFYING…"; $("message").textContent = "";
     try {
-      const response = await fetch("/auth/login", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({
-          username: document.getElementById("username").value.trim(),
-          password: document.getElementById("password").value,
-        }),
-      });
+      const response = await fetch("/auth/login", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({username:$("username").value.trim(),password:$("password").value})});
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(data.detail));
-      location.replace("/dashboard");
-      return;   // keep the button disabled while the dashboard loads
-    } catch (error) {
-      message.textContent = error.message;
-    }
-    button.disabled = false;
-    button.textContent = buttonLabel;
+      location.replace("/dashboard"); return;
+    } catch(error) { $("message").textContent = error.message; }
+    button.disabled = false; button.textContent = "SECURE SIGN IN  →";
   });
-
-  // An authenticated customer or operator goes straight to the dashboard.
-  fetch("/auth/me", {credentials: "same-origin"})
-    .then(response => { if (response.ok) location.replace("/dashboard"); })
-    .catch(() => {});
+  $("registerForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = $("registerSubmit"); button.disabled = true; button.textContent = "CREATING ACCOUNT…"; $("registerMessage").textContent = "";
+    try {
+      const response = await fetch("/auth/register", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({
+        full_name:$("fullName").value.trim(), email:$("registerEmail").value.trim(),
+        password:$("registerPassword").value, confirm_password:$("confirmPassword").value
+      })});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(data.detail));
+      location.replace("/dashboard"); return;
+    } catch(error) { $("registerMessage").textContent = error.message; }
+    button.disabled = false; button.textContent = "CREATE ACCOUNT  →";
+  });
+  fetch("/auth/me", {credentials:"same-origin"}).then(response => {if(response.ok) location.replace("/dashboard");}).catch(() => {});
 })();
 </script>
 </body>
