@@ -4,7 +4,7 @@ import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -13,10 +13,18 @@ from app.db.base import utc_now
 from app.db.models.sensor import Sensor
 from app.db.models.sensor_credential import SensorCredential
 from app.db.models.sensor_enrollment import SensorEnrollmentToken
+from app.db.models.sensor_pairing import SensorPairingSession
 from app.db.models.tenant import Tenant
 from app.services.identity import hash_secret
 
 router = APIRouter(prefix="/api/v1/sensors", tags=["Sensor Enrollment"])
+
+def _pairing_expired(pairing: SensorPairingSession) -> bool:
+    expires_at = pairing.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    return expires_at <= utc_now()
+
 
 
 class EnrollmentCodeRequest(BaseModel):
@@ -139,6 +147,98 @@ def enroll_sensor(
         "sensor_id": payload.sensor_id,
         "sensor_key": device_key,
         "message": "Sensor enrolled. Store this key securely; it will not be shown again.",
+    }
+
+
+
+
+class PairingStartRequest(BaseModel):
+    sensor_id: str = Field(min_length=1, max_length=128)
+    hostname: str = Field(min_length=1, max_length=255)
+
+
+class PairingAuthorizeRequest(BaseModel):
+    poll_secret: str = Field(min_length=32, max_length=128)
+
+
+class PairingPollRequest(BaseModel):
+    poll_secret: str = Field(min_length=32, max_length=128)
+
+
+@router.post("/pairing/start", status_code=status.HTTP_201_CREATED)
+def start_sensor_pairing(
+    payload: PairingStartRequest,
+    db: Session = Depends(get_database_session),
+):
+    """Create a short-lived pairing transaction for the desktop agent."""
+    now = utc_now()
+    db.execute(delete(SensorPairingSession).where(SensorPairingSession.expires_at < now))
+    pairing_id = secrets.token_urlsafe(32)
+    poll_secret = secrets.token_urlsafe(32)
+    db.add(SensorPairingSession(
+        id=pairing_id,
+        poll_secret_hash=hash_secret(poll_secret),
+        sensor_id=payload.sensor_id,
+        hostname=payload.hostname,
+        expires_at=utc_now() + timedelta(minutes=3),
+    ))
+    db.commit()
+    return {"pairing_id": pairing_id, "poll_secret": poll_secret, "expires_in_seconds": 180}
+
+
+@router.post("/pairing/{pairing_id}/authorize")
+def authorize_sensor_pairing(
+    pairing_id: str,
+    payload: PairingAuthorizeRequest,
+    request: Request,
+    db: Session = Depends(get_database_session),
+    tenant_id: int = Depends(get_current_tenant_id),
+):
+    """Authorize the pending device using the customer's existing browser session."""
+    if getattr(request.state, "user_role", None) not in {"customer", "operator"}:
+        raise HTTPException(status_code=403, detail="Customer login required.")
+    pairing = db.get(SensorPairingSession, pairing_id)
+    if pairing is None or _pairing_expired(pairing):
+        raise HTTPException(status_code=404, detail="Pairing request expired. Restart the Sensor Agent.")
+    if not secrets.compare_digest(pairing.poll_secret_hash, hash_secret(payload.poll_secret)):
+        raise HTTPException(status_code=403, detail="Invalid pairing request.")
+    tenant = db.get(Tenant, tenant_id)
+    if tenant is None or not tenant.is_active:
+        raise HTTPException(status_code=403, detail="Customer workspace is inactive.")
+    if pairing.tenant_id is not None:
+        if pairing.tenant_id != tenant_id:
+            raise HTTPException(status_code=409, detail="This device pairing was already claimed.")
+        return {"authorized": True}
+    code = secrets.token_urlsafe(32)
+    db.add(SensorEnrollmentToken(
+        tenant_id=tenant_id,
+        token_hash=hash_secret(code),
+        expires_at=utc_now() + timedelta(minutes=5),
+    ))
+    pairing.tenant_id = tenant_id
+    pairing.enrollment_code = code
+    pairing.authorized_at = utc_now()
+    db.commit()
+    return {"authorized": True}
+
+
+@router.post("/pairing/{pairing_id}/poll")
+def poll_sensor_pairing(
+    pairing_id: str,
+    payload: PairingPollRequest,
+    db: Session = Depends(get_database_session),
+):
+    """Let only the originating agent retrieve its authorized, short-lived code."""
+    pairing = db.get(SensorPairingSession, pairing_id)
+    if pairing is None or _pairing_expired(pairing):
+        raise HTTPException(status_code=404, detail="Pairing request expired.")
+    if not secrets.compare_digest(pairing.poll_secret_hash, hash_secret(payload.poll_secret)):
+        raise HTTPException(status_code=403, detail="Invalid pairing request.")
+    if not pairing.enrollment_code or pairing.tenant_id is None:
+        return {"status": "pending"}
+    return {
+        "status": "authorized",
+        "enrollment_code": pairing.enrollment_code,
     }
 
 

@@ -527,7 +527,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
           <li>When the download finishes, right-click the EXE file and select <strong>Run as administrator</strong>.</li>
           <li>If Windows shows a security warning, click <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
           <li>Click <strong>Install</strong> and complete the setup.</li>
-          <li>Return to this dashboard. The Agent starts monitoring automatically. If it asks for a one-time enrollment code, generate one from your customer dashboard; you do not need an API key.</li>
+          <li>Return to this dashboard. The Agent pairs automatically with the TRAWIQ account currently signed in to your browser. No API key or enrollment code is required.</li>
         </ol>
       </div>
       <a id="agentDownloadLink" class="agent-notice-action" href="https://drive.google.com/drive/folders/1zbUMiBj84LU_eSMHF4rlJQPyZUm1zOLC?usp=sharing" target="_blank" rel="noopener noreferrer">Download TRAWIQ Sensor Agent</a>
@@ -850,7 +850,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     if (!sensors.length) {
       notice.className = "visible";
       $("agentNoticeTitle").textContent = "Sensor Required";
-      $("agentNoticeText").textContent = "Follow the installation steps below. No shared API key is required; a one-time enrollment code may be requested when the Agent first connects.";
+      $("agentNoticeText").textContent = "Follow the installation steps below. No API key or enrollment code is required. The Agent pairs through your signed-in TRAWIQ browser.";
       $("agentDownloadLink").hidden = false;
       return;
     }
@@ -1622,6 +1622,26 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     }
   }
 
+  async function completeAutomaticSensorPairing() {
+    const params = new URLSearchParams(window.location.search);
+    const pairingId = params.get("sensor_pair_id") || "";
+    const pollSecret = params.get("sensor_pair_secret") || "";
+    if (!pairingId || !pollSecret) return;
+    try {
+      const response = await fetch("/api/v1/sensors/pairing/" + encodeURIComponent(pairingId) + "/authorize", {
+        method: "POST", credentials: "same-origin",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({poll_secret: pollSecret})
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Sign in to TRAWIQ before pairing the sensor.");
+      history.replaceState({}, "", window.location.pathname + window.location.hash);
+      setStatus("Sensor Agent authorized. It will connect to this account automatically.", "ok");
+    } catch (error) {
+      setStatus(error.message || "Automatic sensor pairing failed. Sign in and retry.", "error");
+    }
+  }
+
   async function generateSensorEnrollmentCode() {
     const button = $("generateEnrollmentCode");
     button.disabled = true;
@@ -1698,6 +1718,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
   });
   $("refreshUsersButton").addEventListener("click", loadRegisteredUsers);
   loadAccountTools();
+  completeAutomaticSensorPairing();
 
   $("refresh").addEventListener("click", refresh);
   $("autoRefresh").addEventListener("change", configureAutoRefresh);
