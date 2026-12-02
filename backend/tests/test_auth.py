@@ -8,7 +8,10 @@ from app.core.auth import create_session_token, verify_session_token
 def test_public_login_page_and_protected_dashboard(anonymous_client: TestClient):
     login_page = anonymous_client.get("/")
     assert login_page.status_code == 200
-    assert "SECURE SIGN IN" in login_page.text
+    assert "Welcome back" in login_page.text
+    assert "USER LOGIN" in login_page.text
+    assert "ADMIN LOGIN" in login_page.text
+    assert "Sign In" in login_page.text
 
     dashboard = anonymous_client.get("/dashboard", follow_redirects=False)
     assert dashboard.status_code == 303
@@ -25,7 +28,11 @@ def test_login_rejects_bad_credentials_and_sets_http_only_cookie(
 ):
     bad = anonymous_client.post(
         "/auth/login",
-        json={"username": test_settings.admin_username, "password": "wrong-password"},
+        json={
+            "username": test_settings.admin_username,
+            "account_type": "admin",
+            "password": "wrong-password",
+        },
     )
     assert bad.status_code == 401
 
@@ -33,6 +40,7 @@ def test_login_rejects_bad_credentials_and_sets_http_only_cookie(
         "/auth/login",
         json={
             "username": test_settings.admin_username,
+            "account_type": "admin",
             "password": test_settings.admin_password,
         },
     )
@@ -67,6 +75,7 @@ def test_logout_revokes_browser_access(anonymous_client: TestClient, test_settin
         "/auth/login",
         json={
             "username": test_settings.admin_username,
+            "account_type": "admin",
             "password": test_settings.admin_password,
         },
     )
@@ -90,23 +99,24 @@ def test_public_customer_registration_and_operator_user_directory(
         "/auth/register",
         json={
             "full_name": "TRAWIQ Test Customer",
+            "username": "trawiq_test_customer",
             "email": "new-customer@example.com",
             "password": "StrongPass123!",
             "confirm_password": "StrongPass123!",
         },
     )
     assert registration.status_code == 201
+    assert registration.json()["username"] == "trawiq_test_customer"
     assert "httponly" in registration.headers["set-cookie"].lower()
     assert anonymous_client.get("/auth/me").json()["role"] == "customer"
     assert anonymous_client.get("/auth/users").status_code == 403
 
-    anonymous_client.post(
-        "/auth/logout",
-    )
+    anonymous_client.post("/auth/logout")
     admin_login = anonymous_client.post(
         "/auth/login",
         json={
             "username": test_settings.admin_username,
+            "account_type": "admin",
             "password": test_settings.admin_password,
         },
     )
@@ -115,7 +125,11 @@ def test_public_customer_registration_and_operator_user_directory(
     assert directory.status_code == 200
     payload = directory.json()
     assert payload["total_users"] >= 1
-    assert any(user["email"] == "new-customer@example.com" for user in payload["users"])
+    assert any(
+        user["email"] == "new-customer@example.com"
+        and user["username"] == "trawiq_test_customer"
+        for user in payload["users"]
+    )
 
 
 def test_public_registration_rejects_password_mismatch(anonymous_client: TestClient):
@@ -123,10 +137,10 @@ def test_public_registration_rejects_password_mismatch(anonymous_client: TestCli
         "/auth/register",
         json={
             "full_name": "Mismatch Customer",
+            "username": "mismatch_customer",
             "email": "mismatch@example.com",
             "password": "StrongPass123!",
             "confirm_password": "DifferentPass123!",
         },
     )
     assert response.status_code == 422
-
