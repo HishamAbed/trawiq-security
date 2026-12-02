@@ -17,7 +17,7 @@ depends_on = None
 def upgrade() -> None:
     op.add_column("tenant_users", sa.Column("username", sa.String(length=32), nullable=True))
     # Preserve existing accounts and give each a deterministic, unique login name.
-    op.execute("UPDATE tenant_users SET username = 'user-' || id::text WHERE username IS NULL")
+    op.execute(\"UPDATE tenant_users SET username = left(coalesce(nullif(regexp_replace(split_part(lower(email), '@', 1), '[^a-z0-9_.-]', '', 'g'), ''), 'user'), 20) || '-' || id::text WHERE username IS NULL\")
     op.alter_column("tenant_users", "username", nullable=False)
     op.create_unique_constraint("uq_tenant_users_username", "tenant_users", ["username"])
 
