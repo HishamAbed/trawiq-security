@@ -114,9 +114,11 @@ def login(
 def register_customer(
     payload: PublicRegistrationRequest,
     request: Request,
+    response: Response,
     db: Session = Depends(get_database_session),
 ):
     """Public self-service registration; every public account is a customer."""
+
     settings: Settings = request.app.state.settings
     if not settings.session_secret:
         raise HTTPException(status_code=503, detail="Registration is not configured.")
@@ -151,8 +153,8 @@ def register_customer(
         raise HTTPException(status_code=409, detail="An account with this email already exists.") from exc
 
     token = create_identity_session_token(str(user.id), user.tenant_id, "customer", settings)
-    response = Response(status_code=201)
     _set_session(response, token, settings)
+    response.status_code = status.HTTP_201_CREATED
     return {"authenticated": True, "username": user.email, "role": "customer"}
 
 
