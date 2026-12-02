@@ -17,7 +17,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from app.api.deps import get_alert_engine, get_app_settings, get_database_session
 from app.core.config import Settings
-from app.db.base import Base, utc_now
+from app.db.base import Base
 from app.db.models.tenant import Tenant
 import app.db.models  # noqa: F401
 from app.main import create_app
@@ -88,7 +88,11 @@ def client(
     with TestClient(app) as test_client:
         login_response = test_client.post(
             "/auth/login",
-            json={"username": test_settings.admin_username, "password": test_settings.admin_password},
+            json={
+                "username": test_settings.admin_username,
+                "account_type": "admin",
+                "password": test_settings.admin_password,
+            },
         )
         assert login_response.status_code == 200
         test_client.headers.update({"X-TRAWIQ-INGEST-KEY": test_settings.ingest_api_key})
