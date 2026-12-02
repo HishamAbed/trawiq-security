@@ -50,6 +50,7 @@ body{
 }
 .submit:disabled{opacity:.6;cursor:wait}
 .message{min-height:22px;margin:14px 0 0;color:var(--red);font-size:11px}
+.text-link{display:inline-block;margin-top:12px;padding:0;border:0;background:none;color:var(--cyan);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline}
 .secure{display:flex;align-items:center;gap:9px;margin-top:30px;color:#7291a5;font-size:10px}
 .lock{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;background:#0c2a4f;color:var(--cyan);font-size:14px}
 
@@ -89,6 +90,7 @@ body{
 <button class="submit" id="submit" type="submit">SECURE SIGN IN&nbsp; →</button>
 <p class="message" id="message" role="alert" aria-live="polite"></p>
 </form>
+<button class="text-link" id="showForgot" type="button">Forgot Password?</button>
 <button class="submit" id="showRegister" type="button" style="margin-top:8px;background:#0c2a4f;color:#bfefff;box-shadow:none">CREATE NEW USER</button>
 </div>
 <div id="registerPanel" hidden>
@@ -104,6 +106,29 @@ body{
 </form>
 <button class="submit" id="showLogin" type="button" style="margin-top:8px;background:#0c2a4f;color:#bfefff;box-shadow:none">BACK TO SIGN IN</button>
 </div>
+
+<div id="forgotPanel" hidden>
+<h2>Forgot Password?</h2>
+<p class="intro">Enter your registered email and we will send you a secure reset link.</p>
+<form id="forgotForm">
+<div class="field"><label for="forgotEmail">REGISTERED EMAIL</label><input id="forgotEmail" type="email" required maxlength="320" autocomplete="email" placeholder="you@example.com"></div>
+<button class="submit" id="forgotSubmit" type="submit">SEND RESET LINK&nbsp; →</button>
+<p class="message" id="forgotMessage" role="status" aria-live="polite"></p>
+</form>
+<button class="text-link" id="forgotBack" type="button">BACK TO SIGN IN</button>
+</div>
+<div id="resetPanel" hidden>
+<h2>Choose a New Password</h2>
+<p class="intro">Your reset link is valid for 15 minutes and can only be used once.</p>
+<form id="resetForm">
+<div class="field"><label for="newPassword">NEW PASSWORD</label><input id="newPassword" type="password" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"></div>
+<div class="field"><label for="newPasswordConfirm">CONFIRM NEW PASSWORD</label><input id="newPasswordConfirm" type="password" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="Re-enter your new password"></div>
+<button class="submit" id="resetSubmit" type="submit">UPDATE PASSWORD&nbsp; →</button>
+<p class="message" id="resetMessage" role="alert" aria-live="polite"></p>
+</form>
+<button class="text-link" id="resetBack" type="button">BACK TO SIGN IN</button>
+</div>
+
 <div class="secure"><span class="lock">⌑</span><span>Protected customer / operator session · Encrypted HTTPS in hosted production</span></div>
 </section>
 </div>
@@ -111,9 +136,13 @@ body{
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
-  const loginPanel = $("loginPanel"), registerPanel = $("registerPanel");
-  $("showRegister").addEventListener("click", () => { loginPanel.hidden = true; registerPanel.hidden = false; $("fullName").focus(); });
-  $("showLogin").addEventListener("click", () => { registerPanel.hidden = true; loginPanel.hidden = false; });
+  const loginPanel = $("loginPanel"), registerPanel = $("registerPanel"), forgotPanel = $("forgotPanel"), resetPanel = $("resetPanel");
+  function showPanel(panel) { [loginPanel, registerPanel, forgotPanel, resetPanel].forEach(item => item.hidden = item !== panel); }
+  $("showForgot").addEventListener("click", () => { $("forgotEmail").value = $("username").value.includes("@") ? $("username").value.trim() : ""; showPanel(forgotPanel); $("forgotEmail").focus(); });
+  $("forgotBack").addEventListener("click", () => showPanel(loginPanel));
+  $("resetBack").addEventListener("click", () => { history.replaceState(null, "", "/"); showPanel(loginPanel); });
+  $("showRegister").addEventListener("click", () => { showPanel(registerPanel); $("fullName").focus(); });
+  $("showLogin").addEventListener("click", () => { showPanel(loginPanel); });
   function errorText(detail) {
     if (typeof detail === "string" && detail) return detail;
     if (Array.isArray(detail) && detail.length) return detail.map(item => (item && item.msg) || String(item)).join(" ");
@@ -144,7 +173,39 @@ body{
     } catch(error) { $("registerMessage").textContent = error.message; }
     button.disabled = false; button.textContent = "CREATE ACCOUNT  →";
   });
+
+  $("forgotForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = $("forgotSubmit"); button.disabled = true; button.textContent = "SENDING…"; $("forgotMessage").style.color = "var(--muted)"; $("forgotMessage").textContent = "";
+    try {
+      const response = await fetch("/auth/forgot-password", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({email:$("forgotEmail").value.trim()})});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(data.detail));
+      $("forgotMessage").textContent = data.message || "If an account exists, a reset link has been sent.";
+    } catch(error) { $("forgotMessage").style.color = "var(--red)"; $("forgotMessage").textContent = error.message; }
+    button.disabled = false; button.textContent = "SEND RESET LINK  →";
+  });
+  $("resetForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = $("resetSubmit"); button.disabled = true; button.textContent = "UPDATING…"; $("resetMessage").textContent = "";
+    try {
+      const response = await fetch("/auth/reset-password", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({
+        token: new URLSearchParams(location.search).get("reset_token") || "",
+        password:$("newPassword").value, confirm_password:$("newPasswordConfirm").value
+      })});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(data.detail));
+      $("resetMessage").style.color = "var(--cyan)"; $("resetMessage").textContent = data.message || "Password updated. You can sign in now.";
+      history.replaceState(null, "", "/");
+      $("resetForm").reset();
+      setTimeout(() => showPanel(loginPanel), 1800);
+    } catch(error) { $("resetMessage").textContent = error.message; }
+    button.disabled = false; button.textContent = "UPDATE PASSWORD  →";
+  });
+  const resetToken = new URLSearchParams(location.search).get("reset_token");
+  if (resetToken) { showPanel(resetPanel); } else {
   fetch("/auth/me", {credentials:"same-origin"}).then(response => {if(response.ok) location.replace("/dashboard");}).catch(() => {});
+  }
 })();
 </script>
 </body>
