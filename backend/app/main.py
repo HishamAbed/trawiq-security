@@ -78,7 +78,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
                     response = await call_next(request)
         elif path not in PUBLIC_PATHS and (
             path == "/dashboard" or path.startswith("/api/")
-            or path in {"/auth/me", "/auth/logout", "/auth/customers", "/docs", "/redoc", "/openapi.json"}
+            or path in {"/auth/me", "/auth/logout", "/auth/customers", "/auth/users", "/docs", "/redoc", "/openapi.json"}
         ):
             claims = verify_identity_session_token(request.cookies.get(SESSION_COOKIE_NAME, ""), settings)
             if not claims:
