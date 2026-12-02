@@ -132,6 +132,17 @@ header{
 .user-directory-table th,.user-directory-table td{padding:8px;font-size:10px}
 
 .user-pop select,.user-pop button{width:100%;min-width:0}
+.admin-users-panel{margin:14px 12px 12px;padding:11px;border:1px solid #1d4775;border-radius:11px;background:rgba(5,19,40,.9);overflow:hidden}
+.admin-users-panel[hidden]{display:none}
+.admin-users-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;color:#dff8ff;font-size:10px;letter-spacing:.07em}
+.admin-users-heading span{color:#67e8f9;font-size:8px}
+.admin-users-panel .user-count-card{padding:8px;margin-bottom:9px}
+.admin-users-panel .user-count-card strong{font-size:20px}
+.admin-users-list{max-height:220px;overflow:auto;border:1px solid #16365c;border-radius:8px;margin-bottom:9px}
+.admin-users-panel .user-directory-table{min-width:390px;border-collapse:collapse}
+.admin-users-panel .user-directory-table th,.admin-users-panel .user-directory-table td{padding:7px;font-size:9px}
+.admin-users-panel button{width:100%;min-width:0}
+.admin-users-panel #userDirectoryMessage{margin-top:6px;color:#ffb6bd;font-size:9px;overflow-wrap:anywhere}
 
 /* ---------- 4. Layout & KPI cards ---------- */
 main{margin-left:250px;padding:6px 34px 60px}
@@ -442,6 +453,21 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     <a href="#hunt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg> Threat Hunt</a>
     <a href="#actions"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg> Actions</a>
   </nav>
+  <section id="operatorCustomerTools" hidden class="admin-users-panel" aria-label="Admin user management">
+    <div class="admin-users-heading">
+      <strong>USER MANAGEMENT</strong>
+      <span>ADMIN ONLY</span>
+    </div>
+    <div class="user-count-card"><span>Total Registered Users</span><strong id="registeredUserCount">—</strong></div>
+    <div class="admin-users-list">
+      <table class="user-directory-table">
+        <thead><tr><th>Full Name</th><th>Username</th><th>Email</th></tr></thead>
+        <tbody id="registeredUsersBody"><tr><td class="empty" colspan="3">Loading registered users…</td></tr></tbody>
+      </table>
+    </div>
+    <button id="refreshUsersButton" class="ghost small" type="button">Refresh users</button>
+    <div id="userDirectoryMessage" aria-live="polite"></div>
+  </section>
   <div class="sidebar-foot"><strong>TRAWIQ NIDS · V4</strong><span>ML-assisted network detection</span></div>
   <svg class="skyline" viewBox="0 0 250 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path class="circuit" d="M0 40h40l20 20h50M250 30h-50l-20 20h-40M0 80h25l15 15h30"/><rect x="4" y="112" width="14" height="38"/><rect x="20" y="90" width="10" height="60"/><rect x="32" y="104" width="16" height="46"/><rect x="50" y="68" width="12" height="82"/><rect x="64" y="96" width="18" height="54"/><rect x="84" y="54" width="10" height="96"/><rect x="96" y="80" width="14" height="70"/><rect x="112" y="106" width="20" height="44"/><rect x="134" y="62" width="12" height="88"/><rect x="148" y="88" width="16" height="62"/><rect x="166" y="46" width="10" height="104"/><rect x="178" y="92" width="18" height="58"/><rect x="198" y="74" width="12" height="76"/><rect x="212" y="102" width="16" height="48"/><rect x="230" y="84" width="18" height="66"/></svg>
 </aside>
@@ -479,18 +505,6 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
       <div class="user-pop">
         <label>Auto refresh<select id="autoRefresh"><option value="15" selected>Every 15 seconds</option><option value="30">Every 30 seconds</option><option value="60">Every minute</option><option value="0">Off</option></select></label>
         <button class="primary" id="refresh" type="button">Refresh telemetry ↻</button>
-        <div id="operatorCustomerTools" hidden class="sensor-meta">
-          <strong>Platform operator · User Management</strong>
-          <div class="user-count-card"><span>Total Registered Users</span><strong id="registeredUserCount">—</strong></div>
-          <div class="table-wrap user-directory-wrap">
-            <table class="user-directory-table">
-              <thead><tr><th>Full Name</th><th>Username</th><th>Email</th></tr></thead>
-              <tbody id="registeredUsersBody"><tr><td class="empty" colspan="2">Loading registered users…</td></tr></tbody>
-            </table>
-          </div>
-          <button id="refreshUsersButton" class="ghost small" type="button">Refresh users</button>
-          <div id="userDirectoryMessage" aria-live="polite"></div>
-        </div>
         <button id="logoutButton" class="ghost" type="button">Sign out ↗</button>
       </div>
     </details>
@@ -1647,7 +1661,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     } catch(error) {
       count.textContent = "—";
       body.replaceChildren();
-      const row=body.insertRow(), cell=row.insertCell(); cell.colSpan=2; cell.className="empty"; cell.textContent="User list unavailable.";
+      const row=body.insertRow(), cell=row.insertCell(); cell.colSpan=3; cell.className="empty"; cell.textContent="User list unavailable.";
       message.textContent = error.message || "Could not load users.";
     }
   }
