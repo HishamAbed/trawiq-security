@@ -154,6 +154,9 @@ main{margin-left:250px;padding:6px 34px 60px}
 #agentNotice .agent-notice-copy{display:grid;gap:4px;min-width:0}
 #agentNotice strong{color:#ffd27a;font-size:13px}
 #agentNotice p{margin:0;color:#c4d2e2;font-size:11px;line-height:1.55}
+#agentNotice .agent-install-steps{margin:7px 0 0;padding-left:20px;color:#c4d2e2;font-size:11px;line-height:1.65}
+#agentNotice .agent-install-steps li{padding-left:3px;margin:2px 0}
+#agentNotice .agent-install-steps strong{color:#ffe0a3;font-size:11px}
 #agentNotice .agent-notice-action{flex:0 0 auto;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:9px 14px;border:1px solid #31c8ef;border-radius:9px;background:linear-gradient(90deg,#16b6ff,#2ee6ff);color:#02172b;font-size:11px;font-weight:850}
 /* Must outrank the display:inline-flex above, otherwise the hidden attribute is ignored. */
 #agentNotice .agent-notice-action[hidden]{display:none}
@@ -518,7 +521,14 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     <section id="agentNotice" class="visible" role="status" aria-live="polite">
       <div class="agent-notice-copy">
         <strong id="agentNoticeTitle">Sensor Required</strong>
-        <p id="agentNoticeText">Install TRAWIQ Sensor Agent to start network monitoring.</p>
+        <p id="agentNoticeText">Follow these steps to install TRAWIQ Sensor Agent. No shared API key is required.</p>
+        <ol class="agent-install-steps">
+          <li>Click the download link to download TRAWIQ Sensor Agent.</li>
+          <li>When the download finishes, right-click the EXE file and select <strong>Run as administrator</strong>.</li>
+          <li>If Windows shows a security warning, click <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+          <li>Click <strong>Install</strong> and complete the setup.</li>
+          <li>Return to this dashboard. The Agent starts monitoring automatically. If it asks for a one-time enrollment code, generate one from your customer dashboard; you do not need an API key.</li>
+        </ol>
       </div>
       <a id="agentDownloadLink" class="agent-notice-action" href="https://drive.google.com/drive/folders/1zbUMiBj84LU_eSMHF4rlJQPyZUm1zOLC?usp=sharing" target="_blank" rel="noopener noreferrer">Download TRAWIQ Sensor Agent</a>
     </section>
@@ -840,7 +850,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     if (!sensors.length) {
       notice.className = "visible";
       $("agentNoticeTitle").textContent = "Sensor Required";
-      $("agentNoticeText").textContent = "Download and install TRAWIQ Sensor Agent, then connect it with a one-time enrollment code from this dashboard.";
+      $("agentNoticeText").textContent = "Follow the installation steps below. No shared API key is required; a one-time enrollment code may be requested when the Agent first connects.";
       $("agentDownloadLink").hidden = false;
       return;
     }
