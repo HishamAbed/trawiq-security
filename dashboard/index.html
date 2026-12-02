@@ -1622,6 +1622,33 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     }
   }
 
+  async function completeAutomaticSensorPairing() {
+    const params = new URLSearchParams(window.location.search);
+    const port = Number(params.get("sensor_pair_port"));
+    const state = params.get("sensor_pair_state") || "";
+    if (!Number.isInteger(port) || port < 1 || port > 65535 || !state) return;
+    try {
+      const response = await fetch("/api/v1/sensors/enrollment-codes", {
+        method: "POST", credentials: "same-origin",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({expires_in_minutes: 5})
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Sign in to TRAWIQ before pairing the sensor.");
+      const callback = "http://127.0.0.1:" + port + "/complete?state=" + encodeURIComponent(state);
+      const delivered = await fetch(callback, {
+        method: "POST", mode: "cors", credentials: "omit",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({enrollment_code: payload.enrollment_code})
+      });
+      if (!delivered.ok) throw new Error("Could not deliver the secure pairing ticket to the sensor agent.");
+      history.replaceState({}, "", window.location.pathname + window.location.hash);
+      setStatus("This device is being securely connected to your TRAWIQ account. You can close this tab.", "ok");
+    } catch (error) {
+      setStatus(error.message || "Automatic sensor pairing failed. Sign in and retry.", "error");
+    }
+  }
+
   async function generateSensorEnrollmentCode() {
     const button = $("generateEnrollmentCode");
     button.disabled = true;
@@ -1698,6 +1725,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
   });
   $("refreshUsersButton").addEventListener("click", loadRegisteredUsers);
   loadAccountTools();
+  completeAutomaticSensorPairing();
 
   $("refresh").addEventListener("click", refresh);
   $("autoRefresh").addEventListener("change", configureAutoRefresh);
