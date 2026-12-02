@@ -90,6 +90,7 @@ def test_public_customer_registration_and_operator_user_directory(
         "/auth/register",
         json={
             "full_name": "TRAWIQ Test Customer",
+            "username": "trawiq-test",
             "email": "new-customer@example.com",
             "password": "StrongPass123!",
             "confirm_password": "StrongPass123!",
@@ -98,6 +99,13 @@ def test_public_customer_registration_and_operator_user_directory(
     assert registration.status_code == 201
     assert "httponly" in registration.headers["set-cookie"].lower()
     assert anonymous_client.get("/auth/me").json()["role"] == "customer"
+    anonymous_client.post("/auth/logout")
+    customer_login = anonymous_client.post("/auth/login", json={"username": "TRAWIQ-TEST", "password": "StrongPass123!"})
+    assert customer_login.status_code == 200
+    assert customer_login.json()["username"] == "trawiq-test"
+    anonymous_client.post("/auth/logout")
+    email_login = anonymous_client.post("/auth/login", json={"username": "new-customer@example.com", "password": "StrongPass123!"})
+    assert email_login.status_code == 401
     assert anonymous_client.get("/auth/users").status_code == 403
 
     anonymous_client.post(
@@ -123,6 +131,7 @@ def test_public_registration_rejects_password_mismatch(anonymous_client: TestCli
         "/auth/register",
         json={
             "full_name": "Mismatch Customer",
+            "username": "mismatch-customer",
             "email": "mismatch@example.com",
             "password": "StrongPass123!",
             "confirm_password": "DifferentPass123!",

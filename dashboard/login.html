@@ -81,11 +81,11 @@ body{
 </section>
 <section class="form-side">
 <h2>Welcome back</h2>
-<p class="intro">Sign in with your platform operator username or customer email.</p>
+<p class="intro">Sign in with your username and password.</p>
 <!-- method="post" keeps credentials out of the URL even if the script has not loaded yet. -->
 <div id="loginPanel">
 <form id="loginForm" method="post" autocomplete="on">
-<div class="field"><label for="username">USERNAME OR CUSTOMER EMAIL</label><input id="username" name="username" autocomplete="username" required maxlength="320" placeholder="Enter username or email"></div>
+<div class="field"><label for="username">USERNAME</label><input id="username" name="username" autocomplete="username" required maxlength="32" placeholder="Enter your username"></div>
 <div class="field"><label for="password">PASSWORD</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024" placeholder="Enter your password"></div>
 <button class="submit" id="submit" type="submit">SECURE SIGN IN&nbsp; →</button>
 <p class="message" id="message" role="alert" aria-live="polite"></p>
@@ -98,7 +98,8 @@ body{
 <p class="intro">Create your TRAWIQ customer account. You can sign in immediately.</p>
 <form id="registerForm" autocomplete="on">
 <div class="field"><label for="fullName">FULL NAME</label><input id="fullName" name="name" required minlength="2" maxlength="160" autocomplete="name" placeholder="Your full name"></div>
-<div class="field"><label for="registerEmail">EMAIL</label><input id="registerEmail" name="email" type="email" required maxlength="320" autocomplete="email" placeholder="you@example.com"></div>
+<div class="field"><label for="registerUsername">USERNAME</label><input id="registerUsername" name="username" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9_.-]+" autocomplete="username" placeholder="Choose a username"></div>
+<div class="field"><label for="registerEmail">EMAIL (FOR PASSWORD RESET)</label><input id="registerEmail" name="email" type="email" required maxlength="320" autocomplete="email" placeholder="you@example.com"></div>
 <div class="field"><label for="registerPassword">PASSWORD</label><input id="registerPassword" name="new-password" type="password" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"></div>
 <div class="field"><label for="confirmPassword">CONFIRM PASSWORD</label><input id="confirmPassword" name="confirm-password" type="password" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="Re-enter your password"></div>
 <button class="submit" id="registerSubmit" type="submit">CREATE ACCOUNT&nbsp; →</button>
@@ -138,7 +139,7 @@ body{
   const $ = id => document.getElementById(id);
   const loginPanel = $("loginPanel"), registerPanel = $("registerPanel"), forgotPanel = $("forgotPanel"), resetPanel = $("resetPanel");
   function showPanel(panel) { [loginPanel, registerPanel, forgotPanel, resetPanel].forEach(item => item.hidden = item !== panel); }
-  $("showForgot").addEventListener("click", () => { $("forgotEmail").value = $("username").value.includes("@") ? $("username").value.trim() : ""; showPanel(forgotPanel); $("forgotEmail").focus(); });
+  $("showForgot").addEventListener("click", () => { $("forgotEmail").value = ""; showPanel(forgotPanel); $("forgotEmail").focus(); });
   $("forgotBack").addEventListener("click", () => showPanel(loginPanel));
   $("resetBack").addEventListener("click", () => { history.replaceState(null, "", "/"); showPanel(loginPanel); });
   $("showRegister").addEventListener("click", () => { showPanel(registerPanel); $("fullName").focus(); });
@@ -164,7 +165,7 @@ body{
     const button = $("registerSubmit"); button.disabled = true; button.textContent = "CREATING ACCOUNT…"; $("registerMessage").textContent = "";
     try {
       const response = await fetch("/auth/register", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({
-        full_name:$("fullName").value.trim(), email:$("registerEmail").value.trim(),
+        full_name:$("fullName").value.trim(), username:$("registerUsername").value.trim(), email:$("registerEmail").value.trim(),
         password:$("registerPassword").value, confirm_password:$("confirmPassword").value
       })});
       const data = await response.json().catch(() => ({}));

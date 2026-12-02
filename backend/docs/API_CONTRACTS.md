@@ -164,8 +164,9 @@ The feed reflects only packets visible to the selected capture adapter. Selectin
 
 ## 7. Customer Accounts and Sensor Enrollment
 
-- `POST /auth/customers` — operator-only workspace provisioning. Request: `{name, slug, email, password}`; customer passwords are stored as PBKDF2 hashes.
-- `POST /auth/login` — accepts the operator username or a customer email plus password. The signed session includes the tenant ID and role.
+- `POST /auth/customers` — operator-only workspace provisioning. Request: `{name, slug, email, password, username?}`; if omitted, the backend generates a customer username. Customer passwords are stored as PBKDF2 hashes.
+- `POST /auth/register` — public customer registration requires `{full_name, username, email, password, confirm_password}`. The email is retained for password recovery.
+- `POST /auth/login` — accepts the configured operator username or a customer username plus password. Email is not accepted for sign-in; it is used only by password recovery. The signed session includes the tenant ID and role.
 - `GET /auth/me` — returns the authenticated role and tenant ID.
 - `POST /api/v1/sensors/enrollment-codes` — authenticated customer/operator creates a short-lived, single-use code. Optional request: `{expires_in_minutes}` (5–60; default 15).
 - `POST /api/v1/sensors/enroll` — public agent exchange. Request: `{enrollment_code, sensor_id, hostname}`; response includes a random per-device `sensor_key`. The raw code is consumed once and only a SHA-256 hash of the device key is stored server-side.

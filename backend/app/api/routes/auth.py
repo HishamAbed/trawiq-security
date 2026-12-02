@@ -10,7 +10,7 @@ from threading import Lock
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -30,8 +30,7 @@ _MAX_LOGIN_ATTEMPTS = 5
 
 
 class LoginRequest(BaseModel):
-    username: str | None = Field(default=None, min_length=1, max_length=320)
-    email: str | None = Field(default=None, min_length=3, max_length=320)
+    username: str = Field(min_length=1, max_length=32, pattern=r"^[a-zA-Z0-9_.-]+$")
     password: str = Field(min_length=1, max_length=1024)
 
 
@@ -42,6 +41,7 @@ class LoginResponse(BaseModel):
 
 class PublicRegistrationRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=160)
+    username: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_.-]+$")
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=12, max_length=256)
     confirm_password: str = Field(min_length=12, max_length=256)
@@ -59,6 +59,7 @@ class ResetPasswordRequest(BaseModel):
 
 class CustomerCreateRequest(BaseModel):
     name: str = Field(min_length=2, max_length=160)
+    username: str | None = Field(default=None, min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_.-]+$")
     slug: str = Field(min_length=3, max_length=80, pattern=r"^[a-z0-9][a-z0-9-]*[a-z0-9]$")
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=12, max_length=256)
@@ -97,7 +98,7 @@ def login(
         if len(attempts) >= _MAX_LOGIN_ATTEMPTS:
             raise HTTPException(status_code=429, detail="Too many failed sign-in attempts. Try again in 15 minutes.")
 
-    username = (payload.username or payload.email or "").strip()
+    username = payload.username.strip()
     if (
         settings.admin_username
         and settings.admin_password
@@ -110,8 +111,7 @@ def login(
             _LOGIN_ATTEMPTS.pop(client_ip, None)
         return LoginResponse(authenticated=True, username=settings.admin_username)
 
-    email = (payload.email or payload.username or "").strip().lower()
-    user = db.scalar(select(TenantUser).where(TenantUser.email == email))
+    user = db.scalar(select(TenantUser).where(func.lower(TenantUser.username) == username.lower()))
     tenant = db.get(Tenant, user.tenant_id) if user else None
     if not user or not user.is_active or not tenant or not tenant.is_active or not verify_password(payload.password, user.password_hash):
         with _LOGIN_LOCK:
@@ -122,7 +122,7 @@ def login(
     _set_session(response, token, settings)
     with _LOGIN_LOCK:
         _LOGIN_ATTEMPTS.pop(client_ip, None)
-    return LoginResponse(authenticated=True, username=user.email)
+    return LoginResponse(authenticated=True, username=user.username)
 
 
 @router.post("/register", status_code=201)
@@ -139,12 +139,15 @@ def register_customer(
         raise HTTPException(status_code=503, detail="Registration is not configured.")
     full_name = payload.full_name.strip()
     email = payload.email.strip().lower()
+    username = payload.username.strip().lower()
     if payload.password != payload.confirm_password:
         raise HTTPException(status_code=422, detail="Passwords do not match.")
     if len(full_name) < 2:
         raise HTTPException(status_code=422, detail="Enter your full name.")
     if db.scalar(select(TenantUser.id).where(TenantUser.email == email)):
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
+    if db.scalar(select(TenantUser.id).where(func.lower(TenantUser.username) == username)):
+        raise HTTPException(status_code=409, detail="This username is already taken.")
     tenant = Tenant(
         name=full_name,
         slug="user-" + secrets.token_hex(8),
@@ -156,6 +159,7 @@ def register_customer(
         user = TenantUser(
             tenant_id=tenant.id,
             email=email,
+            username=username,
             password_hash=hash_password(payload.password),
             role="customer",
             is_active=True,
@@ -170,7 +174,7 @@ def register_customer(
     token = create_identity_session_token(str(user.id), user.tenant_id, "customer", settings)
     _set_session(response, token, settings)
     response.status_code = status.HTTP_201_CREATED
-    return {"authenticated": True, "username": user.email, "role": "customer"}
+    return {"authenticated": True, "username": user.username, "role": "customer"}
 
 
 @router.post("/forgot-password")
@@ -265,6 +269,7 @@ def list_registered_users(
                 "id": user.id,
                 "full_name": tenant.name,
                 "email": user.email,
+                "username": user.username,
                 "created_at": user.created_at.isoformat() if user.created_at else None,
             }
             for user, tenant in rows
@@ -282,6 +287,9 @@ def create_customer(
     if getattr(request.state, "user_role", None) != "operator":
         raise HTTPException(status_code=403, detail="Only the platform operator can create customer accounts.")
     email = payload.email.strip().lower()
+    username = (payload.username or ("customer-" + secrets.token_hex(4))).strip().lower()
+    if db.scalar(select(TenantUser.id).where(func.lower(TenantUser.username) == username)):
+        raise HTTPException(status_code=409, detail="This username is already taken.")
     tenant = Tenant(name=payload.name.strip(), slug=payload.slug.strip().lower(), is_active=True)
     db.add(tenant)
     try:
@@ -289,6 +297,7 @@ def create_customer(
         user = TenantUser(
             tenant_id=tenant.id,
             email=email,
+            username=username,
             password_hash=hash_password(payload.password),
             role="customer",
             is_active=True,
@@ -300,7 +309,7 @@ def create_customer(
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(status_code=409, detail="Customer slug or account already exists.") from exc
-    return {"tenant_id": tenant.id, "name": tenant.name, "slug": tenant.slug, "email": user.email}
+    return {"tenant_id": tenant.id, "name": tenant.name, "slug": tenant.slug, "email": user.email, "username": user.username}
 
 
 @router.get("/me")
