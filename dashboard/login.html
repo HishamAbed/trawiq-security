@@ -37,7 +37,7 @@ body{
 
 /* Sign-in form */
 .form-side{display:flex;flex-direction:column;justify-content:center;padding:clamp(28px,5vw,64px)}
-.form-side h2{margin:0 0 7px;font-size:25px}
+.form-side h2{margin:0 0 7px;font-size:25px}.role-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 22px;padding:5px;border:1px solid #21497a;border-radius:12px;background:#081a36}.role-tab{padding:10px;border:0;border-radius:8px;background:transparent;color:#8aa3c4;font:inherit;font-size:12px;font-weight:800;cursor:pointer}.role-tab.active{background:linear-gradient(90deg,#16b6ff,#2ee6ff);color:#02172b}
 .intro{margin:0 0 32px;color:var(--muted);font-size:12px}
 .field{display:grid;gap:8px;margin:18px 0}
 .field label{color:#b9cedb;font-size:11px;font-weight:700}
@@ -81,13 +81,17 @@ body{
 </section>
 <section class="form-side">
 <h2>Welcome back</h2>
-<p class="intro">Sign in with your platform operator username or customer email.</p>
+<p class="intro">Choose your account type and sign in with your username.</p>
 <!-- method="post" keeps credentials out of the URL even if the script has not loaded yet. -->
 <div id="loginPanel">
+<div class="role-tabs" role="tablist" aria-label="Account type">
+<button class="role-tab active" id="userTab" type="button" role="tab" aria-selected="true">USER LOGIN</button>
+<button class="role-tab" id="adminTab" type="button" role="tab" aria-selected="false">ADMIN LOGIN</button>
+</div>
 <form id="loginForm" method="post" autocomplete="on">
-<div class="field"><label for="username">USERNAME OR CUSTOMER EMAIL</label><input id="username" name="username" autocomplete="username" required maxlength="320" placeholder="Enter username or email"></div>
+<div class="field"><label for="username">USERNAME</label><input id="username" name="username" autocomplete="username" required maxlength="320" placeholder="Enter your username"></div>
 <div class="field"><label for="password">PASSWORD</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024" placeholder="Enter your password"></div>
-<button class="submit" id="submit" type="submit">SECURE SIGN IN&nbsp; →</button>
+<button class="submit" id="submit" type="submit">Sign In</button>
 <p class="message" id="message" role="alert" aria-live="polite"></p>
 </form>
 <button class="text-link" id="showForgot" type="button">Forgot Password?</button>
@@ -98,6 +102,7 @@ body{
 <p class="intro">Create your TRAWIQ customer account. You can sign in immediately.</p>
 <form id="registerForm" autocomplete="on">
 <div class="field"><label for="fullName">FULL NAME</label><input id="fullName" name="name" required minlength="2" maxlength="160" autocomplete="name" placeholder="Your full name"></div>
+<div class="field"><label for="registerUsername">USERNAME</label><input id="registerUsername" name="username" required minlength="3" maxlength="80" pattern="[A-Za-z0-9_.-]+" autocomplete="username" placeholder="Choose a username"></div>
 <div class="field"><label for="registerEmail">EMAIL</label><input id="registerEmail" name="email" type="email" required maxlength="320" autocomplete="email" placeholder="you@example.com"></div>
 <div class="field"><label for="registerPassword">PASSWORD</label><input id="registerPassword" name="new-password" type="password" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"></div>
 <div class="field"><label for="confirmPassword">CONFIRM PASSWORD</label><input id="confirmPassword" name="confirm-password" type="password" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="Re-enter your password"></div>
@@ -136,6 +141,17 @@ body{
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
+  let accountType = "user";
+  const userTab = $("userTab"), adminTab = $("adminTab");
+  function chooseAccount(type) {
+    accountType = type;
+    userTab.classList.toggle("active", type === "user");
+    adminTab.classList.toggle("active", type === "admin");
+    userTab.setAttribute("aria-selected", String(type === "user"));
+    adminTab.setAttribute("aria-selected", String(type === "admin"));
+  }
+  userTab.addEventListener("click", () => chooseAccount("user"));
+  adminTab.addEventListener("click", () => chooseAccount("admin"));
   const loginPanel = $("loginPanel"), registerPanel = $("registerPanel"), forgotPanel = $("forgotPanel"), resetPanel = $("resetPanel");
   function showPanel(panel) { [loginPanel, registerPanel, forgotPanel, resetPanel].forEach(item => item.hidden = item !== panel); }
   $("showForgot").addEventListener("click", () => { $("forgotEmail").value = $("username").value.includes("@") ? $("username").value.trim() : ""; showPanel(forgotPanel); $("forgotEmail").focus(); });
@@ -152,19 +168,19 @@ body{
     event.preventDefault();
     const button = $("submit"); button.disabled = true; button.textContent = "VERIFYING…"; $("message").textContent = "";
     try {
-      const response = await fetch("/auth/login", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({username:$("username").value.trim(),password:$("password").value})});
+      const response = await fetch("/auth/login", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({username:$("username").value.trim(),account_type:accountType,password:$("password").value})});
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(data.detail));
       location.replace("/dashboard"); return;
     } catch(error) { $("message").textContent = error.message; }
-    button.disabled = false; button.textContent = "SECURE SIGN IN  →";
+    button.disabled = false; button.textContent = "Sign In";
   });
   $("registerForm").addEventListener("submit", async event => {
     event.preventDefault();
     const button = $("registerSubmit"); button.disabled = true; button.textContent = "CREATING ACCOUNT…"; $("registerMessage").textContent = "";
     try {
       const response = await fetch("/auth/register", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({
-        full_name:$("fullName").value.trim(), email:$("registerEmail").value.trim(),
+        full_name:$("fullName").value.trim(), username:$("registerUsername").value.trim(), email:$("registerEmail").value.trim(),
         password:$("registerPassword").value, confirm_password:$("confirmPassword").value
       })});
       const data = await response.json().catch(() => ({}));
