@@ -22,7 +22,7 @@ from app.core.logging import configure_logging
 
 logger = logging.getLogger("trawiq.backend")
 INGEST_PATHS = {"/api/v1/flows", "/api/v1/detections/rules", "/api/v1/detections/ml", "/api/v1/sensors/heartbeat"}
-PUBLIC_PATHS = {"/", "/auth/login", "/auth/register", "/auth/forgot-password", "/auth/reset-password", "/health", "/health/ready", "/favicon.ico", "/api/v1/sensors/enroll"}
+PUBLIC_PATHS = {"/", "/auth/login", "/auth/register", "/auth/forgot-password", "/auth/reset-password", "/health", "/health/ready", "/favicon.ico", "/api/v1/sensors/enroll", "/api/v1/sensors/pairing/start"}
 
 
 def create_app(settings_override: Settings | None = None) -> FastAPI:
@@ -76,7 +76,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
                     request.state.tenant_id = 1
                     request.state.user_role = "legacy_ingest"
                     response = await call_next(request)
-        elif path not in PUBLIC_PATHS and (
+        elif path not in PUBLIC_PATHS and not (path.startswith("/api/v1/sensors/pairing/") and path.endswith("/poll") and method == "POST") and (
             path == "/dashboard" or path.startswith("/api/")
             or path in {"/auth/me", "/auth/logout", "/auth/customers", "/auth/users", "/docs", "/redoc", "/openapi.json"}
         ):
@@ -110,7 +110,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         response.headers.setdefault(
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data:; connect-src 'self' http://127.0.0.1:*; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+            "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
         )
         if settings.app_env == "production":
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
