@@ -16,6 +16,7 @@ class TenantUser(Base):
         ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True
     )
     email: Mapped[str] = mapped_column(String(320), nullable=False)
+    username: Mapped[str] = mapped_column(String(80), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="customer")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
@@ -23,4 +24,4 @@ class TenantUser(Base):
         DateTime(timezone=True), nullable=False, default=utc_now
     )
 
-    __table_args__ = (UniqueConstraint("email", name="uq_tenant_users_email"),)
+    __table_args__ = (UniqueConstraint("email", name="uq_tenant_users_email"), UniqueConstraint("username", name="uq_tenant_users_username"),)
