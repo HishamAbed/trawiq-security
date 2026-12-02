@@ -157,7 +157,7 @@ pytest
 |---|---|---|
 | `GET` | `/health` | Application liveness check |
 | `GET` | `/health/ready` | Database connectivity readiness check |
-| `POST` | `/auth/login` | Operator sign-in; sets an HttpOnly session cookie |
+| `POST` | `/auth/login` | Username sign-in for admin or customer (`account_type`); sets an HttpOnly session cookie |
 | `GET` | `/auth/me` | Current authenticated operator (session required) |
 | `POST` | `/auth/logout` | Clear the current browser session |
 | `POST` | `/api/v1/flows` | Batch ingest normalized network flows (sensor API key required) |
