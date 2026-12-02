@@ -484,7 +484,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
           <div class="user-count-card"><span>Total Registered Users</span><strong id="registeredUserCount">—</strong></div>
           <div class="table-wrap user-directory-wrap">
             <table class="user-directory-table">
-              <thead><tr><th>Full Name</th><th>Email</th></tr></thead>
+              <thead><tr><th>Full Name</th><th>Username</th><th>Email</th></tr></thead>
               <tbody id="registeredUsersBody"><tr><td class="empty" colspan="2">Loading registered users…</td></tr></tbody>
             </table>
           </div>
@@ -1626,7 +1626,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     count.textContent = "…";
     body.replaceChildren();
     const loading = body.insertRow().insertCell();
-    loading.colSpan = 2; loading.className = "empty"; loading.textContent = "Loading registered users…";
+    loading.colSpan = 3; loading.className = "empty"; loading.textContent = "Loading registered users…";
     try {
       const response = await fetch("/auth/users", {credentials:"same-origin"});
       const payload = await response.json();
@@ -1634,11 +1634,12 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
       count.textContent = String(payload.total_users ?? payload.users.length);
       body.replaceChildren();
       if (!payload.users.length) {
-        const row=body.insertRow(), cell=row.insertCell(); cell.colSpan=2; cell.className="empty"; cell.textContent="No users have registered yet.";
+        const row=body.insertRow(), cell=row.insertCell(); cell.colSpan=3; cell.className="empty"; cell.textContent="No users have registered yet.";
       } else {
         for (const user of payload.users) {
           const row=body.insertRow();
           const name=row.insertCell(); name.textContent=user.full_name || "—";
+          const username=row.insertCell(); username.textContent=user.username || "—";
           const email=row.insertCell(); email.textContent=user.email || "—";
         }
       }
