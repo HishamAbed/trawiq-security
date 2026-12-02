@@ -1,6 +1,10 @@
 """Operator and tenant-customer authentication endpoints."""
 import secrets
 import time
+import hashlib
+from datetime import datetime, timedelta, timezone
+
+import httpx
 from collections import defaultdict, deque
 from threading import Lock
 
@@ -15,6 +19,7 @@ from app.core.auth import SESSION_COOKIE_NAME, create_identity_session_token
 from app.core.config import Settings
 from app.db.models.tenant import Tenant
 from app.db.models.tenant_user import TenantUser
+from app.db.models.password_reset import PasswordResetToken
 from app.services.identity import hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -38,6 +43,16 @@ class LoginResponse(BaseModel):
 class PublicRegistrationRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=160)
     email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=12, max_length=256)
+    confirm_password: str = Field(min_length=12, max_length=256)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=256)
     password: str = Field(min_length=12, max_length=256)
     confirm_password: str = Field(min_length=12, max_length=256)
 
@@ -156,6 +171,78 @@ def register_customer(
     _set_session(response, token, settings)
     response.status_code = status.HTTP_201_CREATED
     return {"authenticated": True, "username": user.email, "role": "customer"}
+
+
+@router.post("/forgot-password")
+def forgot_password(payload: ForgotPasswordRequest, request: Request, db: Session = Depends(get_database_session)):
+    """Send a short-lived, single-use password reset link without revealing account existence."""
+    settings: Settings = request.app.state.settings
+    if not settings.resend_api_key:
+        raise HTTPException(status_code=503, detail="Password reset email is not configured yet.")
+    email = payload.email.strip().lower()
+    user = db.scalar(select(TenantUser).where(TenantUser.email == email, TenantUser.is_active.is_(True)))
+    if user:
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+        now = datetime.now(timezone.utc)
+        db.query(PasswordResetToken).filter(
+            PasswordResetToken.tenant_user_id == user.id,
+            PasswordResetToken.used_at.is_(None),
+        ).delete(synchronize_session=False)
+        db.add(PasswordResetToken(
+            tenant_user_id=user.id,
+            token_hash=token_hash,
+            expires_at=now + timedelta(minutes=15),
+        ))
+        db.commit()
+        reset_url = settings.public_app_url.rstrip("/") + "/?reset_token=" + raw_token
+        try:
+            result = httpx.post(
+                "https://api.resend.com/emails",
+                headers={"Authorization": "Bearer " + settings.resend_api_key, "Content-Type": "application/json"},
+                json={
+                    "from": settings.password_reset_from_email,
+                    "to": [user.email],
+                    "subject": "Reset your TRAWIQ Security password",
+                    "html": (
+                        "<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#10243a'>"
+                        "<h2>TRAWIQ Security password reset</h2>"
+                        "<p>We received a request to reset your password.</p>"
+                        f"<p><a href='{reset_url}' style='display:inline-block;padding:12px 20px;background:#16b6ff;color:#04182b;text-decoration:none;border-radius:8px;font-weight:bold'>Reset password</a></p>"
+                        "<p>This link expires in 15 minutes and can be used once. If you did not request this, ignore this email.</p>"
+                        "</div>"
+                    ),
+                },
+                timeout=12.0,
+            )
+            result.raise_for_status()
+        except httpx.HTTPError as exc:
+            db.rollback()
+            raise HTTPException(status_code=503, detail="Unable to send the reset email right now. Please try again later.") from exc
+    return {"message": "If an active account exists for this email, a password reset link has been sent."}
+
+
+@router.post("/reset-password")
+def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_database_session)):
+    """Replace a password using a valid, unexpired, single-use reset token."""
+    if payload.password != payload.confirm_password:
+        raise HTTPException(status_code=422, detail="Passwords do not match.")
+    token_hash = hashlib.sha256(payload.token.encode("utf-8")).hexdigest()
+    reset = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash))
+    now = datetime.now(timezone.utc)
+    if not reset or reset.used_at is not None or reset.expires_at <= now:
+        raise HTTPException(status_code=400, detail="This reset link is invalid or has expired. Request a new one.")
+    user = db.get(TenantUser, reset.tenant_user_id)
+    if not user or not user.is_active:
+        raise HTTPException(status_code=400, detail="This reset link is invalid or has expired. Request a new one.")
+    user.password_hash = hash_password(payload.password)
+    reset.used_at = now
+    db.query(PasswordResetToken).filter(
+        PasswordResetToken.tenant_user_id == user.id,
+        PasswordResetToken.used_at.is_(None),
+    ).update({"used_at": now}, synchronize_session=False)
+    db.commit()
+    return {"message": "Password updated successfully. You can now sign in."}
 
 
 @router.get("/users")

@@ -8,5 +8,6 @@ from app.db.models.tenant import Tenant
 from app.db.models.tenant_user import TenantUser
 from app.db.models.sensor_credential import SensorCredential
 from app.db.models.sensor_enrollment import SensorEnrollmentToken
+from app.db.models.password_reset import PasswordResetToken
 
-__all__ = ["Alert", "DetectionEvent", "NetworkFlow", "Sensor", "Tenant", "TenantUser", "SensorCredential", "SensorEnrollmentToken"]
+__all__ = ["Alert", "DetectionEvent", "NetworkFlow", "Sensor", "Tenant", "TenantUser", "SensorCredential", "SensorEnrollmentToken", "PasswordResetToken"]
