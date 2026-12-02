@@ -19,6 +19,13 @@ from app.services.identity import hash_secret
 
 router = APIRouter(prefix="/api/v1/sensors", tags=["Sensor Enrollment"])
 
+def _pairing_expired(pairing: SensorPairingSession) -> bool:
+    expires_at = pairing.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    return expires_at <= utc_now()
+
+
 
 class EnrollmentCodeRequest(BaseModel):
     expires_in_minutes: int = Field(default=15, ge=5, le=60)
@@ -189,7 +196,7 @@ def authorize_sensor_pairing(
     if getattr(request.state, "user_role", None) not in {"customer", "operator"}:
         raise HTTPException(status_code=403, detail="Customer login required.")
     pairing = db.get(SensorPairingSession, pairing_id)
-    if pairing is None or pairing.expires_at <= utc_now():
+    if pairing is None or _pairing_expired(pairing):
         raise HTTPException(status_code=404, detail="Pairing request expired. Restart the Sensor Agent.")
     if not secrets.compare_digest(pairing.poll_secret_hash, hash_secret(payload.poll_secret)):
         raise HTTPException(status_code=403, detail="Invalid pairing request.")
