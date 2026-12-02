@@ -1,7 +1,7 @@
 """Short-lived browser-authorized pairing sessions for Sensor Agent auto-enrollment."""
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, utc_now
