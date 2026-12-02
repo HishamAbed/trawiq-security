@@ -22,7 +22,7 @@ from app.core.logging import configure_logging
 
 logger = logging.getLogger("trawiq.backend")
 INGEST_PATHS = {"/api/v1/flows", "/api/v1/detections/rules", "/api/v1/detections/ml", "/api/v1/sensors/heartbeat"}
-PUBLIC_PATHS = {"/", "/auth/login", "/health", "/health/ready", "/favicon.ico", "/api/v1/sensors/enroll"}
+PUBLIC_PATHS = {"/", "/auth/login", "/auth/register", "/health", "/health/ready", "/favicon.ico", "/api/v1/sensors/enroll"}
 
 
 def create_app(settings_override: Settings | None = None) -> FastAPI:
