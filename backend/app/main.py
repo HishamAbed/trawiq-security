@@ -19,6 +19,9 @@ from app.api.routes.sensors import router as sensors_router
 from app.core.auth import SESSION_COOKIE_NAME, verify_identity_session_token
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
+from app.db.session import get_session_factory
+from app.db.models.tenant_user import TenantUser
+from app.db.models.tenant import Tenant
 
 logger = logging.getLogger("trawiq.backend")
 INGEST_PATHS = {"/api/v1/flows", "/api/v1/detections/rules", "/api/v1/detections/ml", "/api/v1/sensors/heartbeat"}
@@ -78,7 +81,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
                     response = await call_next(request)
         elif path not in PUBLIC_PATHS and not (path.startswith("/api/v1/sensors/pairing/") and path.endswith("/poll") and method == "POST") and (
             path == "/dashboard" or path.startswith("/api/")
-            or path in {"/auth/me", "/auth/logout", "/auth/customers", "/auth/users", "/docs", "/redoc", "/openapi.json"} or path.startswith("/auth/users/")
+            or path in {"/auth/me", "/auth/logout", "/auth/activity", "/auth/customers", "/auth/users", "/auth/blocked-emails", "/docs", "/redoc", "/openapi.json"} or path.startswith("/auth/users/") or path.startswith("/auth/blocked-emails/")
         ):
             claims = verify_identity_session_token(request.cookies.get(SESSION_COOKIE_NAME, ""), settings)
             if not claims:
@@ -91,6 +94,24 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
                 request.state.tenant_id = int(claims["tenant_id"])
                 request.state.user_role = claims["role"]
                 request.state.user_id = claims["sub"]
+                if claims.get("role") == "customer":
+                    try:
+                        customer_id = int(claims["sub"])
+                    except (TypeError, ValueError):
+                        customer_id = -1
+                    with get_session_factory()() as auth_db:
+                        customer = auth_db.get(TenantUser, customer_id)
+                        customer_tenant = auth_db.get(Tenant, int(claims["tenant_id"]))
+                        if not customer or not customer.is_active or not customer_tenant or not customer_tenant.is_active or customer.tenant_id != int(claims["tenant_id"]):
+                            response = JSONResponse(status_code=401, content={"detail": "Customer account or workspace is inactive."})
+                            response.delete_cookie(SESSION_COOKIE_NAME, path="/", httponly=True, secure=settings.app_env == "production", samesite="strict")
+                            claims = None
+                    if claims is None:
+                        response.headers.setdefault("Cache-Control", "no-store")
+                        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+                        duration_ms = (time.perf_counter() - start) * 1000.0
+                        logger.info("%s %s -> %s (%.2f ms)", method, path, response.status_code, duration_ms)
+                        return response
                 origin = request.headers.get("origin")
                 host = request.headers.get("host", "").lower()
                 if method in {"POST", "PUT", "PATCH", "DELETE"} and origin:
