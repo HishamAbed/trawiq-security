@@ -165,18 +165,7 @@ def test_public_customer_registration_requires_email_verification_and_operator_c
     assert anonymous_client.get("/auth/users").json()["total_users"] == 0
 
 
-def test_customer_cannot_delete_users(anonymous_client: TestClient):
-    registration = anonymous_client.post(
-        "/auth/register",
-        json={
-            "full_name": "Pending Customer",
-            "username": "pending_customer",
-            "email": "pending@example.com",
-            "password": "StrongPass123!",
-            "confirm_password": "StrongPass123!",
-        },
-    )
-    assert registration.status_code == 201
+def test_anonymous_user_cannot_delete_users(anonymous_client: TestClient):
     assert anonymous_client.delete("/auth/users/1").status_code == 401
 
 
