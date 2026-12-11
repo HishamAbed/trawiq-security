@@ -203,6 +203,9 @@ def test_public_customer_registration_requires_email_verification_and_operator_c
 
 def test_anonymous_user_cannot_delete_users(anonymous_client: TestClient):
     assert anonymous_client.delete("/auth/users/1").status_code == 401
+    assert anonymous_client.get("/auth/users/1").status_code == 401
+    assert anonymous_client.get("/auth/blocked-emails").status_code == 401
+    assert anonymous_client.post("/auth/blocked-emails", json={"email": "blocked@example.com"}).status_code == 401
 
 
 def test_public_registration_rejects_password_mismatch(anonymous_client: TestClient):
