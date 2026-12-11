@@ -2,6 +2,7 @@
 import secrets
 import time
 import hashlib
+import re
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -20,6 +21,7 @@ from app.core.config import Settings
 from app.db.models.tenant import Tenant
 from app.db.models.tenant_user import TenantUser
 from app.db.models.password_reset import PasswordResetToken
+from app.db.models.email_verification import EmailVerificationToken
 from app.services.identity import hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -46,6 +48,10 @@ class PublicRegistrationRequest(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=12, max_length=256)
     confirm_password: str = Field(min_length=12, max_length=256)
+
+
+class EmailVerificationRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=256)
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -118,6 +124,8 @@ def login(
             _LOGIN_ATTEMPTS[client_ip].append(now)
         raise HTTPException(status_code=401, detail="Invalid username or password.")
 
+    if not user.is_verified:
+        raise HTTPException(status_code=403, detail="Please verify your email before signing in. Check your inbox for the activation link.")
     token = create_identity_session_token(str(user.id), user.tenant_id, "customer", settings)
     _set_session(response, token, settings)
     with _LOGIN_LOCK:
@@ -137,6 +145,8 @@ def register_customer(
     settings: Settings = request.app.state.settings
     if not settings.session_secret:
         raise HTTPException(status_code=503, detail="Registration is not configured.")
+    if not settings.resend_api_key:
+        raise HTTPException(status_code=503, detail="Email verification is not configured. Please contact the site administrator.")
     full_name = payload.full_name.strip()
     email = payload.email.strip().lower()
     username = payload.username.strip()
@@ -144,6 +154,8 @@ def register_customer(
         raise HTTPException(status_code=422, detail="Passwords do not match.")
     if len(full_name) < 2:
         raise HTTPException(status_code=422, detail="Enter your full name.")
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]{2,}", email):
+        raise HTTPException(status_code=422, detail="Enter a valid email address.")
     if db.scalar(select(TenantUser.id).where(TenantUser.email == email)):
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
     if db.scalar(select(TenantUser.id).where(TenantUser.username == username)):
@@ -163,6 +175,7 @@ def register_customer(
             password_hash=hash_password(payload.password),
             role="customer",
             is_active=True,
+            is_verified=False,
         )
         db.add(user)
         db.commit()
@@ -171,10 +184,61 @@ def register_customer(
         db.rollback()
         raise HTTPException(status_code=409, detail="An account with this email already exists.") from exc
 
-    token = create_identity_session_token(str(user.id), user.tenant_id, "customer", settings)
-    _set_session(response, token, settings)
+    raw_token = secrets.token_urlsafe(32)
+    db.add(EmailVerificationToken(tenant_user_id=user.id, token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(), expires_at=datetime.now(timezone.utc) + timedelta(hours=24)))
+    db.commit()
+    verify_url = settings.public_app_url.rstrip("/") + "/?verify_token=" + raw_token
+    try:
+        result = httpx.post("https://api.resend.com/emails", headers={"Authorization": "Bearer " + settings.resend_api_key, "Content-Type": "application/json"}, json={
+            "from": settings.password_reset_from_email, "to": [user.email], "subject": "Verify your TRAWIQ Security email",
+            "html": f"<h2>Welcome to TRAWIQ Security</h2><p>Confirm your email to activate your account.</p><p><a href='{verify_url}'>Verify email</a></p><p>This link expires in 24 hours.</p>"
+        }, timeout=12.0)
+        result.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail="Account created but verification email could not be sent. Use Resend verification or contact support.") from exc
     response.status_code = status.HTTP_201_CREATED
-    return {"authenticated": True, "username": user.username, "role": "customer"}
+    return {"authenticated": False, "verification_required": True, "username": user.username, "message": "Account created. Check your email and verify it before signing in."}
+
+
+@router.post("/verify-email")
+def verify_email(payload: EmailVerificationRequest, db: Session = Depends(get_database_session)):
+    token_hash = hashlib.sha256(payload.token.encode("utf-8")).hexdigest()
+    record = db.scalar(select(EmailVerificationToken).where(EmailVerificationToken.token_hash == token_hash))
+    now = datetime.now(timezone.utc)
+    if not record or record.used_at is not None or record.expires_at <= now:
+        raise HTTPException(status_code=400, detail="This verification link is invalid or expired. Request a new one.")
+    user = db.get(TenantUser, record.tenant_user_id)
+    if not user or not user.is_active:
+        raise HTTPException(status_code=400, detail="This verification link is invalid or expired.")
+    user.is_verified = True
+    record.used_at = now
+    db.query(EmailVerificationToken).filter(EmailVerificationToken.tenant_user_id == user.id, EmailVerificationToken.used_at.is_(None)).update({"used_at": now}, synchronize_session=False)
+    db.commit()
+    return {"verified": True, "message": "Email verified. You can now sign in."}
+
+
+@router.post("/resend-verification")
+def resend_verification(payload: ForgotPasswordRequest, request: Request, db: Session = Depends(get_database_session)):
+    settings: Settings = request.app.state.settings
+    if not settings.resend_api_key:
+        raise HTTPException(status_code=503, detail="Email verification is not configured.")
+    email = payload.email.strip().lower()
+    user = db.scalar(select(TenantUser).where(TenantUser.email == email, TenantUser.is_active.is_(True)))
+    if user and not user.is_verified:
+        raw_token = secrets.token_urlsafe(32)
+        db.query(EmailVerificationToken).filter(EmailVerificationToken.tenant_user_id == user.id, EmailVerificationToken.used_at.is_(None)).delete(synchronize_session=False)
+        db.add(EmailVerificationToken(tenant_user_id=user.id, token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(), expires_at=datetime.now(timezone.utc) + timedelta(hours=24)))
+        db.commit()
+        verify_url = settings.public_app_url.rstrip("/") + "/?verify_token=" + raw_token
+        try:
+            result = httpx.post("https://api.resend.com/emails", headers={"Authorization": "Bearer " + settings.resend_api_key, "Content-Type": "application/json"}, json={
+                "from": settings.password_reset_from_email, "to": [user.email], "subject": "Verify your TRAWIQ Security email",
+                "html": f"<h2>Verify your TRAWIQ Security email</h2><p><a href='{verify_url}'>Verify email</a></p><p>This link expires in 24 hours.</p>"
+            }, timeout=12.0)
+            result.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise HTTPException(status_code=503, detail="Unable to send verification email right now.") from exc
+    return {"message": "If this address has a pending account, a verification email has been sent."}
 
 
 @router.post("/forgot-password")
@@ -277,6 +341,18 @@ def list_registered_users(
     }
 
 
+@router.delete("/users/{user_id}")
+def delete_registered_user(user_id: int, request: Request, db: Session = Depends(get_database_session)):
+    if getattr(request.state, "user_role", None) != "operator":
+        raise HTTPException(status_code=403, detail="Only the platform operator can delete registered users.")
+    user = db.get(TenantUser, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+    db.delete(user)
+    db.commit()
+    return {"deleted": True, "user_id": user_id, "message": "User login deleted. Existing tenant security data was retained."}
+
+
 @router.post("/customers", status_code=201)
 def create_customer(
     payload: CustomerCreateRequest,
@@ -301,6 +377,7 @@ def create_customer(
             password_hash=hash_password(payload.password),
             role="customer",
             is_active=True,
+            is_verified=True,
         )
         db.add(user)
         db.commit()
