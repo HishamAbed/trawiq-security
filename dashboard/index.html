@@ -470,7 +470,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     <div class="user-count-card"><span>Total Registered Users</span><strong id="registeredUserCount">—</strong></div>
     <div class="admin-users-list">
       <table class="user-directory-table">
-        <thead><tr><th>Full Name</th><th>Username</th><th>Email</th></tr></thead>
+        <thead><tr><th>Full Name</th><th>Username</th><th>Email</th><th>Status</th><th>Action</th></tr></thead>
         <tbody id="registeredUsersBody"><tr><td class="empty" colspan="3">Loading registered users…</td></tr></tbody>
       </table>
     </div>
@@ -1681,7 +1681,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     count.textContent = "…";
     body.replaceChildren();
     const loading = body.insertRow().insertCell();
-    loading.colSpan = 3; loading.className = "empty"; loading.textContent = "Loading registered users…";
+    loading.colSpan = 5; loading.className = "empty"; loading.textContent = "Loading registered users…";
     try {
       const response = await fetch("/auth/users", {credentials:"same-origin"});
       const payload = await response.json();
@@ -1689,20 +1689,40 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
       count.textContent = String(payload.total_users ?? payload.users.length);
       body.replaceChildren();
       if (!payload.users.length) {
-        const row=body.insertRow(), cell=row.insertCell(); cell.colSpan=3; cell.className="empty"; cell.textContent="No users have registered yet.";
+        const row=body.insertRow(), cell=row.insertCell(); cell.colSpan=5; cell.className="empty"; cell.textContent="No users have registered yet.";
       } else {
         for (const user of payload.users) {
           const row=body.insertRow();
           const name=row.insertCell(); name.textContent=user.full_name || "—";
           const username=row.insertCell(); username.textContent=user.username || "—";
           const email=row.insertCell(); email.textContent=user.email || "—";
+          const status=row.insertCell(); status.textContent=user.is_verified ? "Verified" : "Unverified";
+          status.style.color = user.is_verified ? "#6ee7a8" : "#ffd27a";
+          const action=row.insertCell();
+          const remove=document.createElement("button");
+          remove.type="button"; remove.className="ghost small"; remove.textContent="Delete";
+          remove.style.color="#ff9aa5"; remove.style.borderColor="#7a3445";
+          remove.addEventListener("click", async () => {
+            if (!window.confirm("Delete the login for " + (user.username || user.email) + "? Existing security history and sensor data will be retained.")) return;
+            remove.disabled=true; remove.textContent="Deleting…";
+            try {
+              const deleted=await fetch("/auth/users/" + encodeURIComponent(user.id), {method:"DELETE",credentials:"same-origin"});
+              const result=await deleted.json().catch(()=>({}));
+              if (!deleted.ok) throw new Error(result.detail || "Could not delete this user.");
+              await loadRegisteredUsers();
+            } catch(error) {
+              message.textContent=error.message;
+              remove.disabled=false; remove.textContent="Delete";
+            }
+          });
+          action.appendChild(remove);
         }
       }
       message.textContent = "";
     } catch(error) {
       count.textContent = "—";
       body.replaceChildren();
-      const row=body.insertRow(), cell=row.insertCell(); cell.colSpan=3; cell.className="empty"; cell.textContent="User list unavailable.";
+      const row=body.insertRow(), cell=row.insertCell(); cell.colSpan=5; cell.className="empty"; cell.textContent="User list unavailable.";
       message.textContent = error.message || "Could not load users.";
     }
   }

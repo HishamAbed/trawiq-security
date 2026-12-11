@@ -99,7 +99,7 @@ body{
 </div>
 <div id="registerPanel" hidden>
 <h2>Create New User</h2>
-<p class="intro">Create your TRAWIQ customer account. You can sign in immediately.</p>
+<p class="intro">Create your TRAWIQ customer account. Verify your email to activate sign-in.</p>
 <form id="registerForm" autocomplete="on">
 <div class="field"><label for="fullName">FULL NAME</label><input id="fullName" name="name" required minlength="2" maxlength="160" autocomplete="name" placeholder="Your full name"></div>
 <div class="field"><label for="registerUsername">USERNAME</label><input id="registerUsername" name="username" required minlength="3" maxlength="80" pattern="[A-Za-z0-9_.-]+" autocomplete="username" placeholder="Choose a username"></div>
@@ -107,7 +107,8 @@ body{
 <div class="field"><label for="registerPassword">PASSWORD</label><input id="registerPassword" name="new-password" type="password" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"></div>
 <div class="field"><label for="confirmPassword">CONFIRM PASSWORD</label><input id="confirmPassword" name="confirm-password" type="password" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="Re-enter your password"></div>
 <button class="submit" id="registerSubmit" type="submit">CREATE ACCOUNT&nbsp; →</button>
-<p class="message" id="registerMessage" role="alert" aria-live="polite"></p>
+<p class="message" id="registerMessage" role="status" aria-live="polite"></p>
+<button class="text-link" id="resendVerification" type="button" hidden>Resend verification email</button>
 </form>
 <button class="submit" id="showLogin" type="button" style="margin-top:8px;background:#0c2a4f;color:#bfefff;box-shadow:none">BACK TO SIGN IN</button>
 </div>
@@ -185,9 +186,22 @@ body{
       })});
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(data.detail));
-      location.replace("/dashboard"); return;
+      $("registerMessage").style.color = "var(--cyan)";
+      $("registerMessage").textContent = data.message || "Check your inbox and verify your email before signing in.";
+      $("resendVerification").hidden = false;
     } catch(error) { $("registerMessage").textContent = error.message; }
     button.disabled = false; button.textContent = "CREATE ACCOUNT  →";
+  });
+
+  $("resendVerification").addEventListener("click", async () => {
+    const email = $("registerEmail").value.trim();
+    if (!email) { $("registerMessage").textContent = "Enter your email address again, then resend."; return; }
+    try {
+      const response = await fetch("/auth/resend-verification", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({email})});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(data.detail));
+      $("registerMessage").textContent = data.message || "If the account is pending, a new verification email was sent.";
+    } catch(error) { $("registerMessage").textContent = error.message; }
   });
 
   $("forgotForm").addEventListener("submit", async event => {
@@ -218,8 +232,16 @@ body{
     } catch(error) { $("resetMessage").textContent = error.message; }
     button.disabled = false; button.textContent = "UPDATE PASSWORD  →";
   });
-  const resetToken = new URLSearchParams(location.search).get("reset_token");
-  if (resetToken) { showPanel(resetPanel); } else {
+  const params = new URLSearchParams(location.search);
+  const verifyToken = params.get("verify_token");
+  const resetToken = params.get("reset_token");
+  if (verifyToken) {
+    showPanel(loginPanel);
+    $("message").style.color = "var(--muted)"; $("message").textContent = "Verifying your email…";
+    fetch("/auth/verify-email", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({token:verifyToken})})
+      .then(async response => { const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(errorText(data.detail)); $("message").style.color = "var(--cyan)"; $("message").textContent = data.message || "Email verified. You can now sign in."; history.replaceState(null, "", "/"); })
+      .catch(error => { $("message").textContent = error.message; history.replaceState(null, "", "/"); });
+  } else if (resetToken) { showPanel(resetPanel); } else {
   fetch("/auth/me", {credentials:"same-origin"}).then(response => {if(response.ok) location.replace("/dashboard");}).catch(() => {});
   }
 })();

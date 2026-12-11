@@ -10,5 +10,6 @@ from app.db.models.sensor_credential import SensorCredential
 from app.db.models.sensor_enrollment import SensorEnrollmentToken
 from app.db.models.sensor_pairing import SensorPairingSession
 from app.db.models.password_reset import PasswordResetToken
+from app.db.models.email_verification import EmailVerificationToken
 
-__all__ = ["Alert", "DetectionEvent", "NetworkFlow", "Sensor", "Tenant", "TenantUser", "SensorCredential", "SensorEnrollmentToken", "SensorPairingSession", "PasswordResetToken"]
+__all__ = ["Alert", "DetectionEvent", "NetworkFlow", "Sensor", "Tenant", "TenantUser", "SensorCredential", "SensorEnrollmentToken", "SensorPairingSession", "PasswordResetToken", "EmailVerificationToken"]
