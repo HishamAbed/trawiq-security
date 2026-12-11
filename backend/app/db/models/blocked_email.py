@@ -11,7 +11,7 @@ class BlockedEmail(Base):
     __tablename__ = "blocked_emails"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True, index=True)
+    email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     blocked_by: Mapped[str] = mapped_column(String(80), nullable=False)
     deactivated_user_id: Mapped[int | None] = mapped_column(
