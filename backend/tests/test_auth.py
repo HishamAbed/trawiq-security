@@ -92,9 +92,22 @@ def test_session_signature_and_expiration(test_settings):
     assert not verify_session_token(token + "tampered", test_settings, now=1001)
 
 
-def test_public_customer_registration_and_operator_user_directory(
-    anonymous_client: TestClient, test_settings
+def test_public_customer_registration_requires_email_verification_and_operator_can_delete(
+    anonymous_client: TestClient, test_settings, monkeypatch
 ):
+    import re
+
+    sent = {}
+
+    class FakeResendResponse:
+        def raise_for_status(self):
+            return None
+
+    def fake_resend(url, headers, json, timeout):
+        sent.update(json)
+        return FakeResendResponse()
+
+    monkeypatch.setattr("app.api.routes.auth.httpx.post", fake_resend)
     registration = anonymous_client.post(
         "/auth/register",
         json={
@@ -106,8 +119,26 @@ def test_public_customer_registration_and_operator_user_directory(
         },
     )
     assert registration.status_code == 201
-    assert registration.json()["username"] == "trawiq_test_customer"
-    assert "httponly" in registration.headers["set-cookie"].lower()
+    assert registration.json()["verification_required"] is True
+    assert "set-cookie" not in registration.headers
+    assert anonymous_client.get("/auth/me").status_code == 401
+
+    blocked_login = anonymous_client.post(
+        "/auth/login",
+        json={"username": "trawiq_test_customer", "account_type": "user", "password": "StrongPass123!"},
+    )
+    assert blocked_login.status_code == 403
+    token_match = re.search(r"verify_token=([A-Za-z0-9_-]+)", sent["html"])
+    assert token_match
+    verified = anonymous_client.post("/auth/verify-email", json={"token": token_match.group(1)})
+    assert verified.status_code == 200
+    assert verified.json()["verified"] is True
+
+    good_login = anonymous_client.post(
+        "/auth/login",
+        json={"username": "trawiq_test_customer", "account_type": "user", "password": "StrongPass123!"},
+    )
+    assert good_login.status_code == 200
     assert anonymous_client.get("/auth/me").json()["role"] == "customer"
     assert anonymous_client.get("/auth/users").status_code == 403
 
@@ -124,12 +155,29 @@ def test_public_customer_registration_and_operator_user_directory(
     directory = anonymous_client.get("/auth/users")
     assert directory.status_code == 200
     payload = directory.json()
-    assert payload["total_users"] >= 1
-    assert any(
-        user["email"] == "new-customer@example.com"
-        and user["username"] == "trawiq_test_customer"
-        for user in payload["users"]
+    assert payload["total_users"] == 1
+    assert payload["users"][0]["is_verified"] is True
+    user_id = payload["users"][0]["id"]
+
+    deleted = anonymous_client.delete(f"/auth/users/{user_id}")
+    assert deleted.status_code == 200
+    assert deleted.json()["deleted"] is True
+    assert anonymous_client.get("/auth/users").json()["total_users"] == 0
+
+
+def test_customer_cannot_delete_users(anonymous_client: TestClient):
+    registration = anonymous_client.post(
+        "/auth/register",
+        json={
+            "full_name": "Pending Customer",
+            "username": "pending_customer",
+            "email": "pending@example.com",
+            "password": "StrongPass123!",
+            "confirm_password": "StrongPass123!",
+        },
     )
+    assert registration.status_code == 201
+    assert anonymous_client.delete("/auth/users/1").status_code == 401
 
 
 def test_public_registration_rejects_password_mismatch(anonymous_client: TestClient):
