@@ -138,13 +138,20 @@ header{
 .user-pop select,.user-pop button{width:100%;min-width:0}
 .admin-users-panel{flex:0 0 auto;max-height:30vh;margin:10px 12px;padding:11px;border:1px solid #1d4775;border-radius:11px;background:rgba(5,19,40,.9);overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
 #userManagementNavLink[hidden]{display:none}
+.blocked-email-tools{display:grid;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid #1b3b60}
+.blocked-email-tools strong{font-size:9px;color:#dff8ff;letter-spacing:.05em}
+.blocked-email-tools input{width:100%;min-width:0;font-size:10px;padding:7px}
+.blocked-email-tools button{width:100%;min-width:0}
+.blocked-email-item{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px;margin-top:5px;border:1px solid #493247;border-radius:7px;background:#1b1428;font-size:9px;overflow-wrap:anywhere}
+.blocked-email-item button{width:auto;flex:0 0 auto}
+.user-directory-table{min-width:560px}
 .admin-users-panel[hidden]{display:none}
 .admin-users-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;color:#dff8ff;font-size:10px;letter-spacing:.07em}
 .admin-users-heading span{color:#67e8f9;font-size:8px}
 .admin-users-panel .user-count-card{padding:8px;margin-bottom:9px}
 .admin-users-panel .user-count-card strong{font-size:20px}
 .admin-users-list{max-height:220px;overflow:auto;border:1px solid #16365c;border-radius:8px;margin-bottom:9px}
-.admin-users-panel .user-directory-table{min-width:390px;border-collapse:collapse}
+.admin-users-panel .user-directory-table{min-width:560px;border-collapse:collapse}
 .admin-users-panel .user-directory-table th,.admin-users-panel .user-directory-table td{padding:7px;font-size:9px}
 .admin-users-panel button{width:100%;min-width:0}
 .admin-users-panel #userDirectoryMessage{margin-top:6px;color:#ffb6bd;font-size:9px;overflow-wrap:anywhere}
@@ -475,6 +482,13 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
       </table>
     </div>
     <button id="refreshUsersButton" class="ghost small" type="button">Refresh users</button>
+    <div class="blocked-email-tools">
+      <strong>BLOCK EMAIL FROM REGISTRATION</strong>
+      <input id="blockedEmailInput" type="email" placeholder="name@example.com" autocomplete="off">
+      <input id="blockedEmailReason" type="text" placeholder="Reason (optional)" maxlength="1000">
+      <button id="blockEmailButton" class="ghost small" type="button">Block email</button>
+      <div id="blockedEmailList" aria-live="polite"></div>
+    </div>
     <div id="userDirectoryMessage" aria-live="polite"></div>
   </section>
   <div class="sidebar-foot"><strong>TRAWIQ NIDS · V4</strong><span>ML-assisted network detection</span></div>
@@ -1674,6 +1688,119 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     }
   }
 
+
+  function formatSessionDuration(seconds) {
+    const value = Math.max(0, Number(seconds) || 0);
+    const hours = Math.floor(value / 3600);
+    const minutes = Math.floor((value % 3600) / 60);
+    const secs = Math.floor(value % 60);
+    return (hours ? hours + "h " : "") + (minutes ? minutes + "m " : "") + secs + "s";
+  }
+
+  async function openUserDetails(userId) {
+    let dialog = document.getElementById("userDetailsDialog");
+    if (!dialog) {
+      dialog = document.createElement("dialog");
+      dialog.id = "userDetailsDialog";
+      dialog.style.cssText = "width:min(900px,94vw);max-height:88vh;overflow:auto;border:1px solid #245080;border-radius:14px;background:#07172d;color:#e6f1ff;padding:22px;box-shadow:0 24px 70px #000b";
+      dialog.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="userDetailsTitle" style="margin:0">User details</h2><button id="closeUserDetails" class="ghost small" type="button">Close</button></div><div id="userDetailsSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:16px 0"></div><h3 style="font-size:13px">Login / Logout History</h3><div style="overflow:auto"><table style="width:100%;border-collapse:collapse;min-width:650px"><thead><tr><th>Login</th><th>Logout / Last seen</th><th>Duration</th><th>Status</th><th>IP address</th><th>Browser / Device</th></tr></thead><tbody id="userSessionHistory"></tbody></table></div>';
+      dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+      document.body.appendChild(dialog);
+      document.getElementById("closeUserDetails").addEventListener("click", () => dialog.close());
+    }
+    const summary = document.getElementById("userDetailsSummary");
+    const history = document.getElementById("userSessionHistory");
+    summary.textContent = "Loading user details…";
+    history.replaceChildren();
+    dialog.showModal();
+    try {
+      const response = await fetch("/auth/users/" + encodeURIComponent(userId), {credentials:"same-origin"});
+      const user = await response.json();
+      if (!response.ok) throw new Error(user.detail || "Could not load user details.");
+      document.getElementById("userDetailsTitle").textContent = (user.full_name || user.username) + " · User Details";
+      summary.replaceChildren();
+      const fields = [
+        ["Full name", user.full_name], ["Username", user.username], ["Email", user.email],
+        ["Registered", user.created_at ? new Date(user.created_at).toLocaleString() : "—"],
+        ["Email verification", user.is_verified ? "Verified" : "Unverified"],
+        ["Account status", user.is_active ? "Active" : "Disabled"],
+        ["Total logins", user.total_logins], ["Active sessions", user.active_sessions],
+        ["Total time on site", formatSessionDuration(user.total_time_seconds)],
+        ["Last login", user.last_login_at ? new Date(user.last_login_at).toLocaleString() : "Never"]
+      ];
+      for (const [label, value] of fields) {
+        const card = document.createElement("div");
+        card.style.cssText = "padding:10px;border:1px solid #1d4775;border-radius:8px;background:#0a203e";
+        const title = document.createElement("div"); title.style.cssText = "font-size:10px;color:#8aa3c4"; title.textContent = label;
+        const content = document.createElement("strong"); content.style.cssText = "display:block;margin-top:4px;font-size:12px;overflow-wrap:anywhere"; content.textContent = String(value ?? "—");
+        card.append(title, content); summary.appendChild(card);
+      }
+      if (!user.sessions.length) {
+        const row = history.insertRow(); const cell = row.insertCell(); cell.colSpan = 6; cell.textContent = "No login history recorded yet.";
+      } else {
+        for (const session of user.sessions) {
+          const row = history.insertRow();
+          for (const value of [
+            new Date(session.login_at).toLocaleString(),
+            session.logout_at ? new Date(session.logout_at).toLocaleString() : new Date(session.last_activity_at).toLocaleString(),
+            formatSessionDuration(session.duration_seconds),
+            session.status,
+            session.ip_address || "—",
+            session.user_agent || "—"
+          ]) { const cell = row.insertCell(); cell.style.cssText = "padding:8px;border-top:1px solid #1b3b60;font-size:10px"; cell.textContent = String(value); }
+        }
+      }
+    } catch (error) {
+      summary.textContent = error.message || "Could not load user details.";
+    }
+  }
+
+  async function loadBlockedEmails() {
+    const target = document.getElementById("blockedEmailList");
+    if (!target) return;
+    target.textContent = "Loading blocked emails…";
+    try {
+      const response = await fetch("/auth/blocked-emails", {credentials:"same-origin"});
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Could not load blocked emails.");
+      target.replaceChildren();
+      if (!payload.blocked_emails.length) {
+        target.textContent = "No blocked emails.";
+        return;
+      }
+      for (const item of payload.blocked_emails) {
+        const line = document.createElement("div"); line.className = "blocked-email-item";
+        const label = document.createElement("span"); label.textContent = item.email + (item.reason ? " · " + item.reason : "");
+        const button = createButton("Unblock", "ghost small", async () => {
+          button.disabled = true;
+          try {
+            const result = await fetch("/auth/blocked-emails/" + encodeURIComponent(item.id), {method:"DELETE",credentials:"same-origin"});
+            const body = await result.json();
+            if (!result.ok) throw new Error(body.detail || "Could not unblock email.");
+            await Promise.all([loadBlockedEmails(), loadRegisteredUsers()]);
+          } catch (error) {
+            $("userDirectoryMessage").textContent = error.message;
+            button.disabled = false;
+          }
+        });
+        line.append(label, button); target.appendChild(line);
+      }
+    } catch (error) {
+      target.textContent = error.message || "Blocked email list unavailable.";
+    }
+  }
+
+  async function submitEmailBlock(email, reason) {
+    const response = await fetch("/auth/blocked-emails", {
+      method:"POST", credentials:"same-origin",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({email, reason: reason || null})
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.detail || "Could not block email.");
+    return payload;
+  }
+
   async function loadRegisteredUsers() {
     const count = $("registeredUserCount");
     const body = $("registeredUsersBody");
@@ -1696,9 +1823,29 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
           const name=row.insertCell(); name.textContent=user.full_name || "—";
           const username=row.insertCell(); username.textContent=user.username || "—";
           const email=row.insertCell(); email.textContent=user.email || "—";
-          const status=row.insertCell(); status.textContent=user.is_verified ? "Verified" : "Unverified";
-          status.style.color = user.is_verified ? "#6ee7a8" : "#ffd27a";
+          const status=row.insertCell(); status.textContent=user.blocked ? "Blocked" : (!user.is_active ? "Disabled" : (user.is_verified ? "Verified" : "Unverified"));
+          status.style.color = user.blocked || !user.is_active ? "#ff9aa5" : (user.is_verified ? "#6ee7a8" : "#ffd27a");
           const action=row.insertCell();
+          const detailsButton=createButton("Details","ghost small",()=>openUserDetails(user.id));
+          action.appendChild(detailsButton);
+          const blockButton=createButton(user.blocked ? "Unblock" : "Block","ghost small",async()=>{
+            blockButton.disabled=true;
+            try {
+              if(user.blocked) {
+                const list=await fetch("/auth/blocked-emails",{credentials:"same-origin"});
+                const data=await list.json();
+                const match=(data.blocked_emails||[]).find(item=>item.email.toLowerCase()===user.email.toLowerCase());
+                if(!match) throw new Error("Blocked email record was not found.");
+                const result=await fetch("/auth/blocked-emails/"+encodeURIComponent(match.id),{method:"DELETE",credentials:"same-origin"});
+                const body=await result.json(); if(!result.ok) throw new Error(body.detail||"Could not unblock email.");
+              } else {
+                const reason=window.prompt("Why are you blocking "+user.email+"?") || "";
+                await submitEmailBlock(user.email,reason);
+              }
+              await Promise.all([loadRegisteredUsers(),loadBlockedEmails()]);
+            } catch(error) { message.textContent=error.message; blockButton.disabled=false; }
+          });
+          action.appendChild(blockButton);
           const remove=document.createElement("button");
           remove.type="button"; remove.className="ghost small"; remove.textContent="Delete";
           remove.style.color="#ff9aa5"; remove.style.borderColor="#7a3445";
@@ -1738,7 +1885,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
       const isOperator = user.role === "operator";
       $("operatorCustomerTools").hidden = !isOperator;
       $("userManagementNavLink").hidden = !isOperator;
-      if (isOperator) await loadRegisteredUsers();
+      if (isOperator) { await Promise.all([loadRegisteredUsers(), loadBlockedEmails()]); }
     } catch (_) {}
   }
 
@@ -1753,7 +1900,25 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     }
   });
   $("refreshUsersButton").addEventListener("click", loadRegisteredUsers);
+  $("blockEmailButton").addEventListener("click", async () => {
+    const email = $("blockedEmailInput").value.trim();
+    const reason = $("blockedEmailReason").value.trim();
+    const button = $("blockEmailButton");
+    if (!email) { $("userDirectoryMessage").textContent = "Enter an email address to block."; return; }
+    button.disabled = true;
+    try {
+      await submitEmailBlock(email, reason);
+      $("blockedEmailInput").value = ""; $("blockedEmailReason").value = "";
+      $("userDirectoryMessage").textContent = "Email blocked. New registrations with this address are now rejected.";
+      await Promise.all([loadBlockedEmails(), loadRegisteredUsers()]);
+    } catch (error) { $("userDirectoryMessage").textContent = error.message; }
+    finally { button.disabled = false; }
+  });
   loadAccountTools();
+  // A lightweight heartbeat keeps "last seen" and active session duration current.
+  const activityHeartbeat = () => fetch("/auth/activity", {method:"POST",credentials:"same-origin"}).catch(() => {});
+  activityHeartbeat();
+  setInterval(() => { if (document.visibilityState === "visible") activityHeartbeat(); }, 60000);
   completeAutomaticSensorPairing();
 
   $("refresh").addEventListener("click", refresh);

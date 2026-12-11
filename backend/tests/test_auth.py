@@ -141,6 +141,7 @@ def test_public_customer_registration_requires_email_verification_and_operator_c
     assert good_login.status_code == 200
     assert anonymous_client.get("/auth/me").json()["role"] == "customer"
     assert anonymous_client.get("/auth/users").status_code == 403
+    assert anonymous_client.post("/auth/activity").json()["recorded"] is True
 
     anonymous_client.post("/auth/logout")
     admin_login = anonymous_client.post(
@@ -159,6 +160,41 @@ def test_public_customer_registration_requires_email_verification_and_operator_c
     assert payload["users"][0]["is_verified"] is True
     user_id = payload["users"][0]["id"]
 
+    details = anonymous_client.get(f"/auth/users/{user_id}")
+    assert details.status_code == 200
+    detail_payload = details.json()
+    assert detail_payload["full_name"] == "TRAWIQ Test Customer"
+    assert detail_payload["total_logins"] == 1
+    assert detail_payload["sessions"][0]["status"] == "Logged out"
+    assert detail_payload["total_time_seconds"] >= 0
+
+    blocked = anonymous_client.post(
+        "/auth/blocked-emails",
+        json={"email": "NEW-CUSTOMER@example.com", "reason": "Abuse test"},
+    )
+    assert blocked.status_code == 201
+    assert blocked.json()["existing_account_deactivated"] is True
+    disabled_login = anonymous_client.post(
+        "/auth/login",
+        json={"username": "trawiq_test_customer", "account_type": "user", "password": "StrongPass123!"},
+    )
+    assert disabled_login.status_code == 401
+    blocked_registration = anonymous_client.post(
+        "/auth/register",
+        json={
+            "full_name": "Blocked Customer",
+            "username": "blocked_customer",
+            "email": "new-customer@example.com",
+            "password": "StrongPass123!",
+            "confirm_password": "StrongPass123!",
+        },
+    )
+    assert blocked_registration.status_code == 403
+
+    unblock = anonymous_client.delete(f"/auth/blocked-emails/{blocked.json()['id']}")
+    assert unblock.status_code == 200
+    assert anonymous_client.get(f"/auth/users/{user_id}").json()["is_active"] is True
+
     deleted = anonymous_client.delete(f"/auth/users/{user_id}")
     assert deleted.status_code == 200
     assert deleted.json()["deleted"] is True
@@ -167,6 +203,9 @@ def test_public_customer_registration_requires_email_verification_and_operator_c
 
 def test_anonymous_user_cannot_delete_users(anonymous_client: TestClient):
     assert anonymous_client.delete("/auth/users/1").status_code == 401
+    assert anonymous_client.get("/auth/users/1").status_code == 401
+    assert anonymous_client.get("/auth/blocked-emails").status_code == 401
+    assert anonymous_client.post("/auth/blocked-emails", json={"email": "blocked@example.com"}).status_code == 401
 
 
 def test_public_registration_rejects_password_mismatch(anonymous_client: TestClient):

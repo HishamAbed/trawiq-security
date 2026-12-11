@@ -4,6 +4,7 @@ import time
 import hashlib
 import re
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 
 import httpx
 from collections import defaultdict, deque
@@ -22,6 +23,8 @@ from app.db.models.tenant import Tenant
 from app.db.models.tenant_user import TenantUser
 from app.db.models.password_reset import PasswordResetToken
 from app.db.models.email_verification import EmailVerificationToken
+from app.db.models.user_session import UserSession
+from app.db.models.blocked_email import BlockedEmail
 from app.services.identity import hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -52,6 +55,11 @@ class PublicRegistrationRequest(BaseModel):
 
 class EmailVerificationRequest(BaseModel):
     token: str = Field(min_length=20, max_length=256)
+
+
+class BlockedEmailRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    reason: str | None = Field(default=None, max_length=1000)
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -126,7 +134,22 @@ def login(
 
     if not user.is_verified:
         raise HTTPException(status_code=403, detail="Please verify your email before signing in. Check your inbox for the activation link.")
-    token = create_identity_session_token(str(user.id), user.tenant_id, "customer", settings)
+    session_id = str(uuid4())
+    session_now = datetime.now(timezone.utc)
+    db.add(UserSession(
+        id=session_id,
+        tenant_user_id=user.id,
+        tenant_id=user.tenant_id,
+        username=user.username,
+        email=user.email,
+        full_name=tenant.name,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent", "")[:512] or None,
+        login_at=session_now,
+        last_activity_at=session_now,
+    ))
+    db.commit()
+    token = create_identity_session_token(str(user.id), user.tenant_id, "customer", settings, session_id=session_id)
     _set_session(response, token, settings)
     with _LOGIN_LOCK:
         _LOGIN_ATTEMPTS.pop(client_ip, None)
@@ -156,6 +179,8 @@ def register_customer(
         raise HTTPException(status_code=422, detail="Enter your full name.")
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]{2,}", email):
         raise HTTPException(status_code=422, detail="Enter a valid email address.")
+    if db.scalar(select(BlockedEmail.id).where(BlockedEmail.email == email)):
+        raise HTTPException(status_code=403, detail="This email address is blocked from registering.")
     if db.scalar(select(TenantUser.id).where(TenantUser.email == email)):
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
     if db.scalar(select(TenantUser.id).where(TenantUser.username == username)):
@@ -339,10 +364,143 @@ def list_registered_users(
                 "is_verified": user.is_verified,
                 "username": user.username,
                 "created_at": user.created_at.isoformat() if user.created_at else None,
+                "is_active": user.is_active,
+                "blocked": db.scalar(select(BlockedEmail.id).where(BlockedEmail.email == user.email)) is not None,
             }
             for user, tenant in rows
         ],
     }
+
+
+
+@router.get("/users/{user_id}")
+def get_registered_user_details(user_id: int, request: Request, db: Session = Depends(get_database_session)):
+    """Return a customer's profile and retained browser-session history to the operator."""
+    if getattr(request.state, "user_role", None) != "operator":
+        raise HTTPException(status_code=403, detail="Only the platform operator can view user activity.")
+    user = db.get(TenantUser, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+    tenant = db.get(Tenant, user.tenant_id)
+    sessions = db.scalars(
+        select(UserSession).where(UserSession.tenant_user_id == user.id).order_by(UserSession.login_at.desc())
+    ).all()
+    now = datetime.now(timezone.utc)
+    history = []
+    total_seconds = 0
+    active_sessions = 0
+    for item in sessions:
+        last_activity = item.last_activity_at
+        login_at = item.login_at
+        logout_at = item.logout_at
+        if last_activity.tzinfo is None:
+            last_activity = last_activity.replace(tzinfo=timezone.utc)
+        if login_at.tzinfo is None:
+            login_at = login_at.replace(tzinfo=timezone.utc)
+        if logout_at is not None and logout_at.tzinfo is None:
+            logout_at = logout_at.replace(tzinfo=timezone.utc)
+        is_live = logout_at is None and (now - last_activity).total_seconds() <= 120
+        ended_at = logout_at or (now if is_live else last_activity)
+        duration = max(0, int((ended_at - login_at).total_seconds()))
+        total_seconds += duration
+        active_sessions += int(is_live)
+        history.append({
+            "session_id": item.id,
+            "login_at": login_at.isoformat(),
+            "last_activity_at": last_activity.isoformat(),
+            "logout_at": logout_at.isoformat() if logout_at else None,
+            "duration_seconds": duration,
+            "status": "Active" if is_live else ("Logged out" if logout_at else "Disconnected / inactive"),
+            "end_reason": item.end_reason,
+            "ip_address": item.ip_address,
+            "user_agent": item.user_agent,
+        })
+    block = db.scalar(select(BlockedEmail).where(BlockedEmail.email == user.email))
+    return {
+        "id": user.id,
+        "full_name": tenant.name if tenant else "",
+        "username": user.username,
+        "email": user.email,
+        "created_at": user.created_at.isoformat() if user.created_at else None,
+        "is_verified": user.is_verified,
+        "is_active": user.is_active,
+        "is_blocked": block is not None,
+        "total_logins": len(sessions),
+        "active_sessions": active_sessions,
+        "total_time_seconds": total_seconds,
+        "last_login_at": sessions[0].login_at.isoformat() if sessions else None,
+        "sessions": history,
+    }
+
+
+@router.get("/blocked-emails")
+def list_blocked_emails(request: Request, db: Session = Depends(get_database_session)):
+    if getattr(request.state, "user_role", None) != "operator":
+        raise HTTPException(status_code=403, detail="Only the platform operator can view blocked emails.")
+    rows = db.scalars(select(BlockedEmail).order_by(BlockedEmail.created_at.desc())).all()
+    return {"total_blocked": len(rows), "blocked_emails": [{
+        "id": row.id, "email": row.email, "reason": row.reason,
+        "blocked_by": row.blocked_by, "created_at": row.created_at.isoformat() if row.created_at else None,
+    } for row in rows]}
+
+
+@router.post("/blocked-emails", status_code=201)
+def block_email(payload: BlockedEmailRequest, request: Request, db: Session = Depends(get_database_session)):
+    if getattr(request.state, "user_role", None) != "operator":
+        raise HTTPException(status_code=403, detail="Only the platform operator can block emails.")
+    email = payload.email.strip().lower()
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]{2,}", email):
+        raise HTTPException(status_code=422, detail="Enter a valid email address.")
+    existing = db.scalar(select(BlockedEmail).where(BlockedEmail.email == email))
+    if existing:
+        raise HTTPException(status_code=409, detail="This email address is already blocked.")
+    user = db.scalar(select(TenantUser).where(TenantUser.email == email))
+    was_active = bool(user and user.is_active)
+    if user:
+        user.is_active = False
+        db.query(UserSession).filter(
+            UserSession.tenant_user_id == user.id, UserSession.logout_at.is_(None)
+        ).update({"logout_at": datetime.now(timezone.utc), "end_reason": "email_block"}, synchronize_session=False)
+    block = BlockedEmail(
+        email=email, reason=(payload.reason or "").strip() or None,
+        blocked_by=str(getattr(request.state, "user_id", "operator")),
+        deactivated_user_id=user.id if user else None,
+        reactivate_on_unblock=was_active,
+    )
+    db.add(block)
+    db.commit()
+    db.refresh(block)
+    return {"blocked": True, "id": block.id, "email": block.email, "existing_account_deactivated": bool(user)}
+
+
+@router.delete("/blocked-emails/{block_id}")
+def unblock_email(block_id: int, request: Request, db: Session = Depends(get_database_session)):
+    if getattr(request.state, "user_role", None) != "operator":
+        raise HTTPException(status_code=403, detail="Only the platform operator can unblock emails.")
+    block = db.get(BlockedEmail, block_id)
+    if not block:
+        raise HTTPException(status_code=404, detail="Blocked email not found.")
+    if block.reactivate_on_unblock and block.deactivated_user_id:
+        user = db.get(TenantUser, block.deactivated_user_id)
+        if user:
+            user.is_active = True
+    email = block.email
+    db.delete(block)
+    db.commit()
+    return {"unblocked": True, "email": email}
+
+
+@router.post("/activity")
+def record_user_activity(request: Request, db: Session = Depends(get_database_session)):
+    claims = getattr(request.state, "session_claims", None) or {}
+    if claims.get("role") != "customer" or not claims.get("sid"):
+        return {"recorded": False}
+    session = db.get(UserSession, str(claims["sid"]))
+    if session and session.logout_at is None:
+        session.last_activity_at = datetime.now(timezone.utc)
+        db.commit()
+        return {"recorded": True}
+    return {"recorded": False}
 
 
 @router.delete("/users/{user_id}")
@@ -368,6 +526,8 @@ def create_customer(
         raise HTTPException(status_code=403, detail="Only the platform operator can create customer accounts.")
     email = payload.email.strip().lower()
     username = (payload.username or ("customer_" + secrets.token_hex(4))).strip()
+    if db.scalar(select(BlockedEmail.id).where(BlockedEmail.email == email)):
+        raise HTTPException(status_code=403, detail="This email address is blocked from registration.")
     if db.scalar(select(TenantUser.id).where(TenantUser.username == username)):
         raise HTTPException(status_code=409, detail="Customer username already exists. Supply a unique username.")
     tenant = Tenant(name=payload.name.strip(), slug=payload.slug.strip().lower(), is_active=True)
@@ -407,8 +567,16 @@ def current_user(request: Request):
 
 
 @router.post("/logout")
-def logout(request: Request, response: Response):
+def logout(request: Request, response: Response, db: Session = Depends(get_database_session)):
     settings: Settings = request.app.state.settings
+    claims = getattr(request.state, "session_claims", None) or {}
+    if claims.get("role") == "customer" and claims.get("sid"):
+        session = db.get(UserSession, str(claims["sid"]))
+        if session and session.logout_at is None:
+            session.logout_at = datetime.now(timezone.utc)
+            session.last_activity_at = session.logout_at
+            session.end_reason = "logout"
+            db.commit()
     response.delete_cookie(
         key=SESSION_COOKIE_NAME,
         path="/",
