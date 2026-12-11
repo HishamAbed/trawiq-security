@@ -6,6 +6,12 @@
 
 **Team Leader:** Engineer Hisham Abed
 
+**Project Links**
+
+- **Live Project:** https://trawiq-security.vercel.app/
+- **Main Project Repository:** https://github.com/HishamAbed/trawiq-security
+- **TRAWIQ Sensor Agent Repository:** https://github.com/HishamAbed/TRAWIQ-Sensor-Agent
+
 TRAWIQ Security is a cybersecurity project designed to monitor, analyze, and detect suspicious network activities. It combines packet capture, flow analysis, protocol-based detection, Machine Learning classification, alert management, and a local SOC dashboard.
 
 The project is an academic and development prototype. Detection results are indicators for analyst investigation, not automatic proof of compromise.
@@ -315,6 +321,28 @@ The `dashboard/` folder contains the dependency-free SOC dashboard served by the
 The packet monitor is separate from the completed-flow table: packets are reported as soon as they are observed, while a bidirectional flow appears after the flow manager closes it. The packet feed sends header metadata only; packet payloads are not sent or stored. It can show only traffic visible to the selected adapter.
 
 The hosted application is available at **https://trawiq-security.vercel.app/**. The frontend is hosted on Vercel, with the backend and database configured separately. The dashboard requires an authenticated account. The legacy `dashboard/server.py` is for local development only and is not the hosted application.
+
+### TRAWIQ Sensor Agent
+
+The **[TRAWIQ Sensor Agent](https://github.com/HishamAbed/TRAWIQ-Sensor-Agent)** is the endpoint-side companion application for TRAWIQ Security. It runs on a customer's Windows machine and collects network telemetry from a selected physical or virtual network adapter.
+
+Its responsibilities include:
+- Discovering available network interfaces and capturing live Ethernet, IPv4/IPv6, ARP, TCP, UDP, and ICMP traffic.
+- Decoding packet layers and tracking bidirectional network flows.
+- Monitoring traffic and identifying basic suspicious patterns locally.
+- Sending sensor heartbeats, traffic statistics, and decoded packet-header metadata to the TRAWIQ Security backend over HTTPS. Raw application payloads are not transmitted.
+
+### How the Agent Connects to the Platform
+
+1. The customer signs in to the hosted **[TRAWIQ Security Dashboard](https://trawiq-security.vercel.app/)**.
+2. The customer installs and launches the Sensor Agent on the Windows device.
+3. On first launch, the Agent opens the TRAWIQ dashboard in the browser and requests account-assisted device pairing.
+4. After the signed-in customer authorizes the pairing, the backend issues a unique credential for that sensor. The Agent stores it in the Windows user credential vault.
+5. The Agent sends periodic heartbeats and packet-header telemetry to the backend. The dashboard uses this data to show sensor status, live packet activity, and related monitoring information.
+
+**Architecture:** Customer device / Sensor Agent → TRAWIQ Security Backend API → Database and SOC Dashboard.
+
+The Agent is maintained in a separate repository so it can be installed and updated independently from the main platform. Both repositories are parts of the same TRAWIQ Security project. Full end-to-end behavior depends on the deployed backend configuration, database migrations, and successful device enrollment.
 
 ---
 
