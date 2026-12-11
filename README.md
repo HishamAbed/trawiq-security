@@ -24,87 +24,44 @@ The project is an academic and development prototype. Detection results are indi
 - Centralized security monitoring through a web dashboard.
 
 
-## CS313 Artificial Intelligence — Project Discussion
+## Project Overview
 
-This section summarizes the project in the format required for the CS313 project discussion. The complete repository remains the source of truth for implementation details.
+### The Problem
 
-### 1. Real-World Problem
+Networks in places such as university campuses and small organizations generate large volumes of traffic. Manually inspecting every packet and connection makes it difficult for administrators and security analysts to identify suspicious activity efficiently.
 
-Networks in places such as university campuses and small organizations generate large volumes of traffic. Manually inspecting every packet and connection makes it difficult for an administrator or security analyst to notice suspicious activity quickly.
+TRAWIQ Security helps analysts monitor visible network traffic, inspect packet and flow information, identify suspicious patterns, and review possible intrusion indicators through a centralized security dashboard.
 
-TRAWIQ Security helps a network analyst monitor visible network traffic, inspect packet and flow information, identify suspicious patterns, and review possible intrusion indicators in one place.
+**Intended users:** network administrators and security analysts.
 
-**Intended user:** a network administrator or junior security analyst responsible for monitoring a network.
+**Project goal:** reduce manual inspection effort and provide structured evidence for investigation. A detection result is an indicator that requires analyst review, not proof of compromise.
 
-**Expected benefit:** reduce manual inspection effort and provide structured evidence and alerts for further investigation. A detection result is an indicator, not proof that a device or network has been compromised.
-
-### 2. AI Approach and Why It Fits
+### AI and Detection Approach
 
 TRAWIQ uses a hybrid detection pipeline:
 
 - **Rule-based detection:** protocol-specific checks identify suspicious TCP, UDP, ICMP/ICMPv6, ARP, and DNS patterns.
-- **Machine Learning classification:** the V4 model uses an incremental **Stochastic Gradient Descent (SGD) classifier** to classify network-flow feature vectors into 15 classes: BENIGN and 14 attack classes.
+- **Machine Learning:** the V4 model uses an incremental **Stochastic Gradient Descent (SGD) classifier** to classify network-flow feature vectors into 15 classes: BENIGN and 14 attack classes.
 - **Analyst support:** alerts are normalized and presented with context. The current alert explanation module is deterministic and rule-based; it is not a generative-AI chatbot.
 
-SGD was selected because it can be trained incrementally on shuffled chunks of a large dataset, making it practical for the CIC-IDS2017 training data used by this project. The model learns from labeled flow features and predicts a class for a supplied feature vector. Its validation results and limitations are documented in the Machine Learning section below.
+SGD supports incremental training on shuffled chunks of the CIC-IDS2017 dataset. The model learns from labeled flow features and predicts a class for a supplied feature vector. Rule matches and ML predictions are separate signals; neither is automatically a confirmed attack.
 
-**Important distinction:** the rule engine and the ML classifier are complementary components. A rule match is not an ML prediction, and an ML prediction is not automatically a confirmed attack.
+### Demonstration Scenarios
 
-### 3. Suggested Live Demo
+The hosted dashboard can be used to review monitored traffic, detections, alerts, and sensor activity. For a project demonstration, prepare two verified examples:
 
-Prepare the application and test inputs before the discussion. Demonstrate the complete workflow and show the results rather than reading source code line by line.
+1. **Normal traffic:** show a benign sample or normal capture and its observed traffic/flow information.
+2. **Suspicious traffic:** show a prepared attack PCAP or dataset sample that exercises a supported rule or ML class, then explain the evidence and analyst review.
 
-1. **Normal case:** use a known benign sample or normal traffic capture and show the observed traffic/flow and its BENIGN classification where the model pipeline supports it.
-2. **More challenging case:** use a prepared labeled attack PCAP or dataset sample that exercises a supported detection rule or ML class. Show the evidence, resulting alert or prediction, and how an analyst reviews it.
+Live capture depends on the selected network adapter, capture-driver availability, permissions, and traffic visible to that adapter. Use verified test inputs and do not present simulated traffic as proof of a real-world attack.
 
-Use test inputs that have already been verified on the presentation laptop. Do not claim that a generated or simulated sample proves a real attack occurred. Live capture depends on the selected network adapter, capture-driver availability, permissions, and traffic visible to that adapter.
-
-### 4. Recorded ML Results and Limitations
-
-The recorded V4 validation results are:
-
-| Metric | Result |
-|---|---:|
-| Accuracy | 87.71% |
-| Weighted F1 | 87.65% |
-| Macro F1 | 26.10% |
-| Attack Macro Recall | 27.09% |
-| BENIGN False Positive Rate | 7.45% |
-
-The dataset is imbalanced, so accuracy and weighted F1 alone do not describe performance on minority attack classes. Some minority classes have weak or zero recall. In addition, the custom live flow extractor and the CIC-style training feature pipeline are not yet proven semantically equivalent. Live predictions therefore require further validation against trusted reference captures before they can be treated as reliable.
-
-**Current limitations:** this is an academic development prototype, not a production-ready NIDS. Alerts require analyst review; live/model feature parity and model generalization need further validation; and the current alert explanation engine is deterministic rather than generative AI.
-
-### 5. Team
-
-The project team:
+### Team
 
 - **Engineer Hisham Abed** — Team Leader
 - Mohamed Samir Darwish
 - Mohamed Soliman Shaaban
 - Mohamed Elsayed Amer
 - Ahmed Elsayed Khalifa
-
-During the presentation, state each member's actual contribution in one clear line. Every registered member should be prepared to explain the whole project and answer the four individual questions, not only their own implementation area.
-
-### 6. Four Individual Discussion Questions
-
-Every member should rehearse concise answers to:
-
-1. What does the project do?
-2. Which AI technique did you use, and where?
-3. What did you build yourself?
-4. How does that technique work inside your project?
-
-For the fourth question, be ready to explain how the SGD classifier learns from labeled flow features, how it produces a class prediction, and why the current validation metrics and live-feature limitations matter.
-
-### 7. Discussion-Day Checklist
-
-- The project link must be accessible to anyone who has the link and should contain the code, presentation slides, and this README.
-- Rehearse a presentation of **10 minutes maximum** (approximately 6–8 slides).
-- Have the project running, the laptop charged, and both demo inputs ready before your turn.
-- Do not rely on installing dependencies or configuring the environment at the examiner's desk.
-- Follow the CS313 Telegram group for the final discussion format, start time, exact team slot, and online/faculty location.
 
 ---
 
@@ -357,55 +314,7 @@ The `dashboard/` folder contains the dependency-free SOC dashboard served by the
 
 The packet monitor is separate from the completed-flow table: packets are reported as soon as they are observed, while a bidirectional flow appears after the flow manager closes it. The packet feed sends header metadata only; packet payloads are not sent or stored. It can show only traffic visible to the selected adapter.
 
-For a single-machine demo, copy `backend/.env.example` to `backend/.env`, set unique `ADMIN_PASSWORD`, `SESSION_SECRET`, and `INGEST_API_KEY` values, run migrations, and start the backend:
-
-Open `http://127.0.0.1:8000/`. Visitors see the TRAWIQ login screen; the SOC dashboard, alert APIs, and documentation require a signed operator session. This first release uses one configured operator account (`ADMIN_USERNAME` / `ADMIN_PASSWORD`); do not share it beyond trusted operators. The legacy `dashboard/server.py` is for local-only development and must not be exposed to a network.
-
----
-
-## Project Entry Point
-
-Show available commands:
-
-```powershell
-python main.py --help
-```
-
-Run live packet capture:
-
-```powershell
-python main.py capture --live --duration 30
-```
-
-Run live flow capture and V4 prediction without backend ingestion:
-
-```powershell
-python main.py live-ml --interface "Wi-Fi"
-```
-
-Send completed live flows and V4 predictions to the local backend/dashboard:
-
-```powershell
-# Run from the repository root, with the backend already running.
-$line = Get-Content .\\backend\\.env |
-  Where-Object { $_ -match '^INGEST_API_KEY=' } |
-  Select-Object -Last 1
-if (-not $line) { throw "INGEST_API_KEY is missing from backend/.env" }
-$env:TRAWIQ_INGEST_API_KEY = $line.Substring("INGEST_API_KEY=".Length)
-python main.py live-ml --backend-url http://127.0.0.1:8000
-```
-
-The sensor auto-detects the computer's current default-route adapter when `--interface` is omitted. Keep this process running; the dashboard can only request an adapter change while the sensor is online. A completed flow appears after the flow manager closes it (for example, TCP termination or an idle timeout), so light traffic may leave the feed idle.
-
-Non-BENIGN ML predictions are stored as unconfirmed telemetry by default and do not automatically create attack alerts.
-
-Run the offline alert explainer:
-
-```powershell
-python main.py explain-alert path\to\alerts.json
-```
-
-Live packet capture on Windows requires a suitable capture driver (such as Npcap) and appropriate permissions.
+The hosted application is available at **https://trawiq-security.vercel.app/**. The frontend is hosted on Vercel, with the backend and database configured separately. The dashboard requires an authenticated account. The legacy `dashboard/server.py` is for local development only and is not the hosted application.
 
 ---
 
@@ -473,28 +382,5 @@ TRAWIQ-Security/
 
 - Functions 1–4: core implementations are present; live/model semantic parity and final model generalization still require validation.
 - Function 5: offline alert explanation is implemented; generative AI integration remains future work.
-- Function 6: backend and dashboard code are present; database setup and end-to-end integration tests remain required.
+- Function 6: the hosted dashboard and backend integration are available; full end-to-end behavior should still be validated against the deployed environment.
 - The repository is a development prototype, not a production-ready NIDS.
-
-
-### Local end-to-end startup (Windows PowerShell)
-
-Terminal 1 — backend:
-
-```powershell
-cd backend
-Copy-Item .env.example .env
-# Generate three different random values, then paste them into backend/.env:
-python -c "import secrets; print('ADMIN_PASSWORD='+secrets.token_urlsafe(24)); print('SESSION_SECRET='+secrets.token_urlsafe(48)); print('INGEST_API_KEY='+secrets.token_urlsafe(48))"
-python -m pip install -r requirements.txt
-alembic upgrade head
-uvicorn main:app --host 127.0.0.1 --port 8000
-```
-
-Open `http://127.0.0.1:8000/` in your browser and sign in. Terminal 2 — set the sensor key and start live Wi-Fi capture and backend ingestion:
-
-```powershell
-python main.py live-ml --interface "Wi-Fi" --backend-url http://127.0.0.1:8000
-```
-
-Use an Administrator PowerShell if Npcap permissions require it. The dashboard server is local-development only and binds to loopback.
