@@ -33,6 +33,7 @@ def test_settings() -> Settings:
         admin_username="soc-admin",
         admin_password="test-password-long-enough-123",
         session_secret="test-session-secret-0123456789-abcdefghijklmnopqrstuvwxyz",
+        resend_api_key="test-resend-api-key",
         ingest_api_key="test-ingest-key-0123456789-abcdefghijklmnopqrstuvwxyz",
         max_flow_batch_size=50,
         max_detection_batch_size=50,
