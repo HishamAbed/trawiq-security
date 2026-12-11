@@ -109,6 +109,12 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
                     if claims is None:
                         response.headers.setdefault("Cache-Control", "no-store")
                         response.headers.setdefault("X-Content-Type-Options", "nosniff")
+                        response.headers.setdefault("X-Frame-Options", "DENY")
+                        response.headers.setdefault("Referrer-Policy", "no-referrer")
+                        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+                        response.headers.setdefault("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+                        if settings.app_env == "production":
+                            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
                         duration_ms = (time.perf_counter() - start) * 1000.0
                         logger.info("%s %s -> %s (%.2f ms)", method, path, response.status_code, duration_ms)
                         return response
