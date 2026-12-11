@@ -205,7 +205,10 @@ def verify_email(payload: EmailVerificationRequest, db: Session = Depends(get_da
     token_hash = hashlib.sha256(payload.token.encode("utf-8")).hexdigest()
     record = db.scalar(select(EmailVerificationToken).where(EmailVerificationToken.token_hash == token_hash))
     now = datetime.now(timezone.utc)
-    if not record or record.used_at is not None or record.expires_at <= now:
+    expires_at = record.expires_at if record else None
+    if expires_at is not None and expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if not record or record.used_at is not None or expires_at <= now:
         raise HTTPException(status_code=400, detail="This verification link is invalid or expired. Request a new one.")
     user = db.get(TenantUser, record.tenant_user_id)
     if not user or not user.is_active:
