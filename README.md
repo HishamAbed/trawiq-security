@@ -23,6 +23,89 @@ The project is an academic and development prototype. Detection results are indi
 - Analyst-oriented alert explanation and triage guidance.
 - Centralized security monitoring through a web dashboard.
 
+
+## CS313 Artificial Intelligence — Project Discussion
+
+This section summarizes the project in the format required for the CS313 project discussion. The complete repository remains the source of truth for implementation details.
+
+### 1. Real-World Problem
+
+Networks in places such as university campuses and small organizations generate large volumes of traffic. Manually inspecting every packet and connection makes it difficult for an administrator or security analyst to notice suspicious activity quickly.
+
+TRAWIQ Security helps a network analyst monitor visible network traffic, inspect packet and flow information, identify suspicious patterns, and review possible intrusion indicators in one place.
+
+**Intended user:** a network administrator or junior security analyst responsible for monitoring a network.
+
+**Expected benefit:** reduce manual inspection effort and provide structured evidence and alerts for further investigation. A detection result is an indicator, not proof that a device or network has been compromised.
+
+### 2. AI Approach and Why It Fits
+
+TRAWIQ uses a hybrid detection pipeline:
+
+- **Rule-based detection:** protocol-specific checks identify suspicious TCP, UDP, ICMP/ICMPv6, ARP, and DNS patterns.
+- **Machine Learning classification:** the V4 model uses an incremental **Stochastic Gradient Descent (SGD) classifier** to classify network-flow feature vectors into 15 classes: BENIGN and 14 attack classes.
+- **Analyst support:** alerts are normalized and presented with context. The current alert explanation module is deterministic and rule-based; it is not a generative-AI chatbot.
+
+SGD was selected because it can be trained incrementally on shuffled chunks of a large dataset, making it practical for the CIC-IDS2017 training data used by this project. The model learns from labeled flow features and predicts a class for a supplied feature vector. Its validation results and limitations are documented in the Machine Learning section below.
+
+**Important distinction:** the rule engine and the ML classifier are complementary components. A rule match is not an ML prediction, and an ML prediction is not automatically a confirmed attack.
+
+### 3. Suggested Live Demo
+
+Prepare the application and test inputs before the discussion. Demonstrate the complete workflow and show the results rather than reading source code line by line.
+
+1. **Normal case:** use a known benign sample or normal traffic capture and show the observed traffic/flow and its BENIGN classification where the model pipeline supports it.
+2. **More challenging case:** use a prepared labeled attack PCAP or dataset sample that exercises a supported detection rule or ML class. Show the evidence, resulting alert or prediction, and how an analyst reviews it.
+
+Use test inputs that have already been verified on the presentation laptop. Do not claim that a generated or simulated sample proves a real attack occurred. Live capture depends on the selected network adapter, capture-driver availability, permissions, and traffic visible to that adapter.
+
+### 4. Recorded ML Results and Limitations
+
+The recorded V4 validation results are:
+
+| Metric | Result |
+|---|---:|
+| Accuracy | 87.71% |
+| Weighted F1 | 87.65% |
+| Macro F1 | 26.10% |
+| Attack Macro Recall | 27.09% |
+| BENIGN False Positive Rate | 7.45% |
+
+The dataset is imbalanced, so accuracy and weighted F1 alone do not describe performance on minority attack classes. Some minority classes have weak or zero recall. In addition, the custom live flow extractor and the CIC-style training feature pipeline are not yet proven semantically equivalent. Live predictions therefore require further validation against trusted reference captures before they can be treated as reliable.
+
+**Current limitations:** this is an academic development prototype, not a production-ready NIDS. Alerts require analyst review; live/model feature parity and model generalization need further validation; and the current alert explanation engine is deterministic rather than generative AI.
+
+### 5. Team
+
+The project team:
+
+- **Engineer Hisham Abed** — Team Leader
+- Mohamed Samir Darwish
+- Mohamed Soliman Shaaban
+- Mohamed Elsayed Amer
+- Ahmed Elsayed Khalifa
+
+During the presentation, state each member's actual contribution in one clear line. Every registered member should be prepared to explain the whole project and answer the four individual questions, not only their own implementation area.
+
+### 6. Four Individual Discussion Questions
+
+Every member should rehearse concise answers to:
+
+1. What does the project do?
+2. Which AI technique did you use, and where?
+3. What did you build yourself?
+4. How does that technique work inside your project?
+
+For the fourth question, be ready to explain how the SGD classifier learns from labeled flow features, how it produces a class prediction, and why the current validation metrics and live-feature limitations matter.
+
+### 7. Discussion-Day Checklist
+
+- The project link must be accessible to anyone who has the link and should contain the code, presentation slides, and this README.
+- Rehearse a presentation of **10 minutes maximum** (approximately 6–8 slides).
+- Have the project running, the laptop charged, and both demo inputs ready before your turn.
+- Do not rely on installing dependencies or configuring the environment at the examiner's desk.
+- Follow the CS313 Telegram group for the final discussion format, start time, exact team slot, and online/faculty location.
+
 ---
 
 ## Technologies
@@ -261,7 +344,7 @@ The `backend/` folder contains:
 - SQLAlchemy models and Alembic migrations.
 - Backend tests and API contract documentation.
 
-See [Backend README](backend/README.md) for database configuration, migrations, API startup, and backend tests. See [Render Deployment](DEPLOY_RENDER.md) for hosted setup and sensor connection.
+See [Backend README](backend/README.md) for database configuration, migrations, API startup, and backend tests. Deployment and sensor connection details should match the currently configured hosting environment; do not use the legacy Render deployment guide as the source of truth.
 
 ### Dashboard
 
