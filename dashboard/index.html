@@ -151,7 +151,7 @@ header{
 .admin-users-panel .user-count-card{padding:8px;margin-bottom:9px}
 .admin-users-panel .user-count-card strong{font-size:20px}
 .admin-users-list{max-height:220px;overflow:auto;border:1px solid #16365c;border-radius:8px;margin-bottom:9px}
-.admin-users-panel .user-directory-table{min-width:390px;border-collapse:collapse}
+.admin-users-panel .user-directory-table{min-width:560px;border-collapse:collapse}
 .admin-users-panel .user-directory-table th,.admin-users-panel .user-directory-table td{padding:7px;font-size:9px}
 .admin-users-panel button{width:100%;min-width:0}
 .admin-users-panel #userDirectoryMessage{margin-top:6px;color:#ffb6bd;font-size:9px;overflow-wrap:anywhere}
@@ -1703,7 +1703,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
       dialog = document.createElement("dialog");
       dialog.id = "userDetailsDialog";
       dialog.style.cssText = "width:min(900px,94vw);max-height:88vh;overflow:auto;border:1px solid #245080;border-radius:14px;background:#07172d;color:#e6f1ff;padding:22px;box-shadow:0 24px 70px #000b";
-      dialog.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="userDetailsTitle" style="margin:0">User details</h2><button id="closeUserDetails" class="ghost small" type="button">Close</button></div><div id="userDetailsSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:16px 0"></div><h3 style="font-size:13px">Login / Logout History</h3><div style="overflow:auto"><table style="width:100%;border-collapse:collapse;min-width:650px"><thead><tr><th>Login</th><th>Logout / Last seen</th><th>Duration</th><th>Status</th><th>IP address</th></tr></thead><tbody id="userSessionHistory"></tbody></table></div>';
+      dialog.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="userDetailsTitle" style="margin:0">User details</h2><button id="closeUserDetails" class="ghost small" type="button">Close</button></div><div id="userDetailsSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:16px 0"></div><h3 style="font-size:13px">Login / Logout History</h3><div style="overflow:auto"><table style="width:100%;border-collapse:collapse;min-width:650px"><thead><tr><th>Login</th><th>Logout / Last seen</th><th>Duration</th><th>Status</th><th>IP address</th><th>Browser / Device</th></tr></thead><tbody id="userSessionHistory"></tbody></table></div>';
       dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
       document.body.appendChild(dialog);
       document.getElementById("closeUserDetails").addEventListener("click", () => dialog.close());
@@ -1736,7 +1736,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
         card.append(title, content); summary.appendChild(card);
       }
       if (!user.sessions.length) {
-        const row = history.insertRow(); const cell = row.insertCell(); cell.colSpan = 5; cell.textContent = "No login history recorded yet.";
+        const row = history.insertRow(); const cell = row.insertCell(); cell.colSpan = 6; cell.textContent = "No login history recorded yet.";
       } else {
         for (const session of user.sessions) {
           const row = history.insertRow();
@@ -1745,7 +1745,8 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
             session.logout_at ? new Date(session.logout_at).toLocaleString() : new Date(session.last_activity_at).toLocaleString(),
             formatSessionDuration(session.duration_seconds),
             session.status,
-            session.ip_address || "—"
+            session.ip_address || "—",
+            session.user_agent || "—"
           ]) { const cell = row.insertCell(); cell.style.cssText = "padding:8px;border-top:1px solid #1b3b60;font-size:10px"; cell.textContent = String(value); }
         }
       }
@@ -1822,8 +1823,8 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
           const name=row.insertCell(); name.textContent=user.full_name || "—";
           const username=row.insertCell(); username.textContent=user.username || "—";
           const email=row.insertCell(); email.textContent=user.email || "—";
-          const status=row.insertCell(); status.textContent=user.is_verified ? "Verified" : "Unverified";
-          status.style.color = user.is_verified ? "#6ee7a8" : "#ffd27a";
+          const status=row.insertCell(); status.textContent=user.blocked ? "Blocked" : (!user.is_active ? "Disabled" : (user.is_verified ? "Verified" : "Unverified"));
+          status.style.color = user.blocked || !user.is_active ? "#ff9aa5" : (user.is_verified ? "#6ee7a8" : "#ffd27a");
           const action=row.insertCell();
           const detailsButton=createButton("Details","ghost small",()=>openUserDetails(user.id));
           action.appendChild(detailsButton);
