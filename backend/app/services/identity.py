@@ -41,7 +41,8 @@ def hash_secret(value: str) -> str:
 
 
 def create_identity_session_token(
-    subject: str, tenant_id: int, role: str, settings: Settings, now: int | None = None
+    subject: str, tenant_id: int, role: str, settings: Settings, now: int | None = None,
+    session_id: str | None = None,
 ) -> str:
     if not settings.session_secret:
         raise ValueError("SESSION_SECRET is not configured.")
@@ -53,6 +54,8 @@ def create_identity_session_token(
         "exp": issued + settings.session_duration_seconds,
         "nonce": secrets.token_urlsafe(12),
     }
+    if session_id:
+        payload["sid"] = session_id
     encoded = base64.urlsafe_b64encode(
         json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
     ).decode("ascii").rstrip("=")
