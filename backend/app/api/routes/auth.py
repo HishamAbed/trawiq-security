@@ -449,7 +449,7 @@ def block_email(payload: BlockedEmailRequest, request: Request, db: Session = De
     if getattr(request.state, "user_role", None) != "operator":
         raise HTTPException(status_code=403, detail="Only the platform operator can block emails.")
     email = payload.email.strip().lower()
-    if not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}", email):
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]{2,}", email):
         raise HTTPException(status_code=422, detail="Enter a valid email address.")
     existing = db.scalar(select(BlockedEmail).where(BlockedEmail.email == email))
     if existing:
