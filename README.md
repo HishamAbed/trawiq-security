@@ -129,10 +129,3 @@ The backend has its own dependency file and tests. Configure its environment usi
 - Mohamed Soliman Shaaban
 - Ahmed Elsayed Khalifa
 
-## Important Notes
-
-- TRAWIQ is an academic/development prototype, not a production-ready NIDS.
-- Live capture only sees traffic available to the selected network interface.
-- ML predictions and rule matches require analyst validation and supporting context.
-- The offline alert explanation component is deterministic and rule-based; it is not a generative-AI chatbot.
-- Never commit credentials, API keys, database URLs containing passwords, or local `.env` files.
