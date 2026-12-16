@@ -310,10 +310,14 @@ class AlertEngine:
             stmt = stmt.where(
                 Alert.src_ip == event.src_ip,
                 Alert.dst_ip == event.dst_ip,
-                Alert.src_port == event.src_port,
                 Alert.dst_port == event.dst_port,
                 Alert.protocol == event.protocol,
             )
+            # SYN-flood source ports are commonly ephemeral and vary across
+            # attempts, so correlate that rule by source/destination host and
+            # destination service rather than one representative source port.
+            if event.rule_id != "TCP_SYN_FLOOD":
+                stmt = stmt.where(Alert.src_port == event.src_port)
         else:
             return None
 
@@ -379,8 +383,13 @@ class AlertEngine:
             else (
                 event.external_flow_id
                 or (
-                    f"packet:{event.tenant_id}:{event.src_ip}:{event.src_port}:"
-                    f"{event.dst_ip}:{event.dst_port}:{event.protocol}"
+                    (
+                        f"packet:{event.tenant_id}:{event.src_ip}:"
+                        f"{event.dst_ip}:{event.dst_port}:{event.protocol}"
+                        if event.rule_id == "TCP_SYN_FLOOD"
+                        else f"packet:{event.tenant_id}:{event.src_ip}:{event.src_port}:"
+                        f"{event.dst_ip}:{event.dst_port}:{event.protocol}"
+                    )
                     if event.src_ip and event.dst_ip and event.protocol
                     else ""
                 )
