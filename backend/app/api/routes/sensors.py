@@ -103,7 +103,7 @@ def sensor_heartbeat(
             sensor.last_packet_at = payload.last_packet_at
         if payload.recent_packets:
             new_packets = [item.model_dump(mode="json") for item in payload.recent_packets]
-            sensor.recent_packets = ((sensor.recent_packets or []) + new_packets)[-100:]
+            sensor.recent_packets = ((sensor.recent_packets or []) + new_packets)[-1000:]
         if sensor.requested_interface not in available_names:
             sensor.requested_interface = payload.active_interface
 
