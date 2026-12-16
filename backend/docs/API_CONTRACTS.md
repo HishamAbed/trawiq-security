@@ -136,9 +136,9 @@ The heartbeat includes:
 - `packet_count` / `byte_count`: totals for the current sensor process session.
 - `packets_per_second` / `bytes_per_second`: average rates since the previous successful heartbeat.
 - `last_packet_at`: timestamp of the last packet observed.
-- `recent_packets`: up to 100 recent packet-header summaries.
+- `recent_packets`: up to 1000 recent packet-header summaries.
 
-Each packet summary contains timestamp, adapter, direction, source/destination IP and MAC addresses, ports when present, protocol, and packet length. Packet payload bytes are deliberately excluded. The backend retains at most the latest 100 packet headers per sensor. The SOC dashboard polls the sensor endpoint every two seconds and renders the feed separately from completed bidirectional flows.
+Each packet summary contains timestamp, adapter, direction, source/destination IP and MAC addresses, ports when present, protocol, packet length, and decoded protocol-layer metadata. For TCP, the transport layer includes flags, sequence number, and acknowledgment number. Packet payload bytes are deliberately excluded. The Sensor Agent is a passive collector: it does not classify attacks or submit rule events. The backend analyzes the stored packet-header window and creates detection events and SOC alerts itself. The backend retains at most the latest 1000 packet headers per sensor. The SOC dashboard polls the sensor endpoint every two seconds and renders the feed separately from completed bidirectional flows.
 
 Example packet entry:
 
