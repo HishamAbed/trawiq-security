@@ -162,6 +162,18 @@ The feed reflects only packets visible to the selected capture adapter. Selectin
 
 ---
 
+
+### Backend-owned TCP SYN Flood analysis
+
+The backend evaluates TCP packet-header telemetry from the sensor's bounded
+recent-packet window. The current rule requires at least 30 distinct initial
+SYN attempts to one destination in a rolling one-second window, and at least
+50% of mature attempts must lack a completed SYN/SYN-ACK/ACK handshake after a
+250 ms grace period. A qualifying result is converted into a backend-owned
+Rules Detection event and passed to the Alert Engine. The sensor never sends a
+pre-classified SYN Flood event. Event IDs are deterministic per sensor,
+destination, and one-second time bucket to prevent duplicate alert creation.
+
 ## 7. Customer Accounts and Sensor Enrollment
 
 - `POST /auth/customers` — operator-only workspace provisioning. Request: `{name, slug, email, password}`; customer passwords are stored as PBKDF2 hashes.
