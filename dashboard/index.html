@@ -468,6 +468,42 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
   .kpi-grid{grid-template-columns:1fr}
   .head-title{font-size:23px}
 }
+
+/* ---------- Light theme ---------- */
+html[data-theme="light"]{color-scheme:light}
+html[data-theme="light"] body{color:#172b45;background:radial-gradient(ellipse at 80% -10%,rgba(30,120,255,.08),transparent 45%),#f2f6fc}
+html[data-theme="light"] .sidebar{background:linear-gradient(180deg,#fff,#eaf1fa);border-color:#d5e0ee;box-shadow:6px 0 25px rgba(31,55,86,.08)}
+html[data-theme="light"] .brand{color:#102b4b}
+html[data-theme="light"] .tagline,html[data-theme="light"] .side-nav a{color:#526983}
+html[data-theme="light"] .side-nav a:hover{background:#e5effb;color:#12395f}
+html[data-theme="light"] .side-nav a.active{background:#dff5fb;color:#07516a}
+html[data-theme="light"] .sidebar-foot{background:#f4f8fd;border-color:#d5e1ef}
+html[data-theme="light"] header{color:#263d58}
+html[data-theme="light"] .head-title,html[data-theme="light"] .card-head h2,html[data-theme="light"] .panel h2{color:#173451}
+html[data-theme="light"] .head-sub,html[data-theme="light"] .head-right{color:#526983}
+html[data-theme="light"] .card,html[data-theme="light"] .panel,html[data-theme="light"] .kpi{background:linear-gradient(160deg,#fff,#f5f8fd);border-color:#d7e2ef;box-shadow:0 5px 22px rgba(25,55,90,.07)}
+html[data-theme="light"] .k-red{background:linear-gradient(160deg,#fff1f3,#fff);border-color:#f0cbd2}
+html[data-theme="light"] .kpi-label,html[data-theme="light"] .g-label,html[data-theme="light"] .mini-stats strong,html[data-theme="light"] .ai-stats strong{color:#203c5a}
+html[data-theme="light"] .kpi-value,html[data-theme="light"] .g-value{color:#102b49}
+html[data-theme="light"] input,html[data-theme="light"] select,html[data-theme="light"] button{background:#fff;color:#183653;border-color:#c8d7e8}
+html[data-theme="light"] button.primary{background:linear-gradient(90deg,#16b6ff,#2ee6ff);color:#02172b;border-color:#2ee6ff}
+html[data-theme="light"] button.ghost{background:#eaf2fb;color:#214362}
+html[data-theme="light"] .sensor-popover,html[data-theme="light"] .user-pop{background:#fff;border-color:#d1deec;box-shadow:0 18px 45px rgba(25,55,90,.18)}
+html[data-theme="light"] .sensor-meta,html[data-theme="light"] .user-count-card,html[data-theme="light"] .mini-stats div,html[data-theme="light"] .ai-stats div{background:#f3f7fc;border-color:#dce6f1;color:#526983}
+html[data-theme="light"] .admin-users-panel{background:#f7faff;border-color:#d5e1ef}
+html[data-theme="light"] .admin-users-heading,html[data-theme="light"] .blocked-email-tools strong{color:#234361}
+html[data-theme="light"] #status{background:#fff;border-color:#d8e3ef;color:#526983}
+html[data-theme="light"] .state-pill,html[data-theme="light"] .pill,html[data-theme="light"] .source-pill{background:#edf3fa;color:#3e5874;border-color:#d1deeb}
+html[data-theme="light"] table{color:#29435f}
+html[data-theme="light"] th{background:#eaf1f9;color:#284765}
+html[data-theme="light"] td{border-color:#e0e8f1}
+html[data-theme="light"] .panel,html[data-theme="light"] .card{color:#29435f}
+html[data-theme="light"] .sub,html[data-theme="light"] .engine-note{color:#617992}
+html[data-theme="light"] .theme-toggle{background:#fff;color:#173b5d;border-color:#cbd9e8}
+.theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:42px;padding:8px 11px;border:1px solid #244469;border-radius:999px;background:rgba(8,26,54,.72);color:var(--text);font-size:12px;font-weight:800}
+.theme-toggle .theme-icon{font-size:16px;line-height:1}
+@media(max-width:640px){.theme-toggle{padding:7px 9px}}
+
 </style>
 </head>
 <body>
@@ -547,6 +583,7 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
         </div>
       </div>
     </details>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch color theme"><span class="theme-icon">🌙</span><span>Dark mode</span></button>
     <details class="user-menu">
       <summary class="account-trigger" title="Account menu">
         <span class="account-name" id="headerAccountName">Account</span>
@@ -759,6 +796,35 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
   </div>
   <div id="detailBody" class="alert-detail-body" aria-live="polite"><div class="empty">Loading alert evidence…</div></div>
 </dialog>
+
+
+<script>
+(() => {
+  const KEY = "trawiq-theme";
+  const root = document.documentElement;
+  const saved = localStorage.getItem(KEY);
+  const initial = saved === "light" ? "light" : "dark";
+  function applyTheme(theme) {
+    root.dataset.theme = theme;
+    document.querySelectorAll("[data-theme-toggle]").forEach(button => {
+      const light = theme === "light";
+      button.innerHTML = '<span class="theme-icon" aria-hidden="true">' + (light ? '☀️' : '🌙') + '</span><span>' + (light ? 'Light mode' : 'Dark mode') + '</span>';
+      button.setAttribute("aria-label", light ? "Switch to dark mode" : "Switch to light mode");
+      button.setAttribute("aria-pressed", String(light));
+    });
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = theme === "light" ? "#f2f6fc" : "#040a18";
+  }
+  applyTheme(initial);
+  document.addEventListener("click", event => {
+    const button = event.target.closest("[data-theme-toggle]");
+    if (!button) return;
+    const next = root.dataset.theme === "light" ? "dark" : "light";
+    localStorage.setItem(KEY, next);
+    applyTheme(next);
+  });
+})();
+</script>
 
 <script>
 (() => {
