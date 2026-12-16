@@ -109,7 +109,7 @@ def build_sensor_syn_flood_events(sensor_id: str, packets: list[dict]) -> list[R
 
         incomplete = 0
         for key, syn in mature:
-            src, sport, dst, dport, client_seq = key
+            src, dst, sport, dport, client_seq = key
             synack_seq = synacks.get((
                 dst, src, dport, sport, (int(client_seq) + 1) % (2**32)
             ))
