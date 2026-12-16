@@ -64,9 +64,25 @@ body{
   .form-side{padding:32px 28px 38px}
   .intro{margin-bottom:20px}
 }
+
+/* Light theme */
+html[data-theme="light"]{color-scheme:light}
+html[data-theme="light"] body{color:#193550;background:radial-gradient(ellipse at 50% -10%,rgba(30,120,255,.10),transparent 50%),#f1f5fb}
+html[data-theme="light"] .shell{background:#fff;border-color:#d7e2ef;box-shadow:0 25px 70px rgba(30,55,85,.14)}
+html[data-theme="light"] .brand-side{background:linear-gradient(150deg,#e5f6ff,#dce9f8 72%)}
+html[data-theme="light"] .brand-copy h1,html[data-theme="light"] .brand-copy p,html[data-theme="light"] .brand-side .eyebrow{color:#173b5d}
+html[data-theme="light"] .form-side{background:#fff;color:#193550}
+html[data-theme="light"] .form-side h2,html[data-theme="light"] .intro,html[data-theme="light"] label{color:#203e5d}
+html[data-theme="light"] input,html[data-theme="light"] select{background:#f7faff;color:#193550;border-color:#cfdae8}
+html[data-theme="light"] .secure{color:#60758d}
+html[data-theme="light"] .theme-toggle{background:#fff;color:#173b5d;border-color:#cbd9e8}
+.theme-toggle{position:fixed;top:18px;right:18px;z-index:1000;display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid #244469;border-radius:999px;background:rgba(8,26,54,.82);color:#e6f1ff;font:700 12px Inter,Segoe UI,Arial,sans-serif;cursor:pointer;box-shadow:0 6px 20px #0002}
+.theme-toggle .theme-icon{font-size:16px;line-height:1}
+
 </style>
 </head>
 <body>
+<button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch color theme"><span class="theme-icon">🌙</span><span>Dark mode</span></button>
 <div class="shell">
 <section class="brand-side">
 <div class="logo"><svg class="logo-shield" viewBox="0 0 64 72" aria-hidden="true">
@@ -138,6 +154,35 @@ body{
 <div class="secure"><span class="lock">⌑</span><span>Protected customer / operator session · Encrypted HTTPS in hosted production</span></div>
 </section>
 </div>
+
+<script>
+(() => {
+  const KEY = "trawiq-theme";
+  const root = document.documentElement;
+  const saved = localStorage.getItem(KEY);
+  const initial = saved === "light" ? "light" : "dark";
+  function applyTheme(theme) {
+    root.dataset.theme = theme;
+    document.querySelectorAll("[data-theme-toggle]").forEach(button => {
+      const light = theme === "light";
+      button.innerHTML = '<span class="theme-icon" aria-hidden="true">' + (light ? '☀️' : '🌙') + '</span><span>' + (light ? 'Light mode' : 'Dark mode') + '</span>';
+      button.setAttribute("aria-label", light ? "Switch to dark mode" : "Switch to light mode");
+      button.setAttribute("aria-pressed", String(light));
+    });
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = theme === "light" ? "#f2f6fc" : "#040a18";
+  }
+  applyTheme(initial);
+  document.addEventListener("click", event => {
+    const button = event.target.closest("[data-theme-toggle]");
+    if (!button) return;
+    const next = root.dataset.theme === "light" ? "dark" : "light";
+    localStorage.setItem(KEY, next);
+    applyTheme(next);
+  });
+})();
+</script>
+
 <script>
 (() => {
   "use strict";
