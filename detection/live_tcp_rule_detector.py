@@ -21,6 +21,7 @@ class LiveTCPRuleDetector:
         window_seconds: float = 1.0,
         syn_threshold: int = 30,
         incomplete_ratio_threshold: float = 0.50,
+        handshake_grace_seconds: float = 0.25,
     ) -> None:
         if window_seconds <= 0:
             raise ValueError("window_seconds must be positive")
@@ -31,6 +32,9 @@ class LiveTCPRuleDetector:
         self.window_seconds = float(window_seconds)
         self.syn_threshold = int(syn_threshold)
         self.incomplete_ratio_threshold = float(incomplete_ratio_threshold)
+        if handshake_grace_seconds < 0:
+            raise ValueError("handshake_grace_seconds cannot be negative")
+        self.handshake_grace_seconds = float(handshake_grace_seconds)
         self._attempts: deque[dict] = deque()
         self._sessions: dict[tuple, dict] = {}
         self._seen_attempts: set[tuple] = set()
@@ -116,8 +120,14 @@ class LiveTCPRuleDetector:
         if syn_count < self.syn_threshold:
             return None
 
-        incomplete = sum(not attempt["completed"] for attempt in target_attempts)
-        incomplete_ratio = incomplete / syn_count if syn_count else 0.0
+        mature_attempts = [
+            attempt for attempt in target_attempts
+            if timestamp - attempt["timestamp"] >= self.handshake_grace_seconds
+        ]
+        if not mature_attempts:
+            return None
+        incomplete = sum(not attempt["completed"] for attempt in mature_attempts)
+        incomplete_ratio = incomplete / len(mature_attempts)
         if incomplete_ratio < self.incomplete_ratio_threshold:
             return None
 
@@ -148,6 +158,7 @@ class LiveTCPRuleDetector:
             ),
             "evidence": {
                 "syn_attempts": syn_count,
+                "mature_attempts": len(mature_attempts),
                 "incomplete_handshakes": incomplete,
                 "incomplete_ratio": round(incomplete_ratio, 4),
                 "window_seconds": self.window_seconds,
