@@ -72,6 +72,7 @@ def test_benign_prediction_is_explicitly_non_attack():
 
 def test_client_requires_sensor_api_key_for_valid_backend_url(monkeypatch):
     monkeypatch.delenv("TRAWIQ_INGEST_API_KEY", raising=False)
+    monkeypatch.delenv("TRAWIQ_SENSOR_KEY", raising=False)
     try:
         BackendIngestClient("http://127.0.0.1:8000")
     except ValueError as error:
@@ -146,3 +147,59 @@ def test_sensor_heartbeat_sends_capture_counters_and_real_packet_headers(monkeyp
     assert sent["packet_count"] == 12
     assert sent["packets_per_second"] == 6.0
     assert sent["recent_packets"][0]["dst_ip"] == "1.1.1.1"
+
+
+
+def test_ingest_rule_detection_posts_confirmed_rule_event():
+    client = BackendIngestClient(
+        "http://127.0.0.1:8000",
+        api_key="test-ingest-key-0123456789",
+    )
+    captured = {}
+
+    def fake_post(path, payload):
+        captured["path"] = path
+        captured["payload"] = payload
+        return {"alerts_created": 1, "alert_ids": [42]}
+
+    client._post = fake_post
+    result = client.ingest_rule_detection(
+        {
+            "external_event_id": "trawiq-rule-test-event",
+            "rule_id": "TCP_SYN_FLOOD",
+            "rule_name": "TCP SYN Flood",
+            "attack_type": "TCP SYN Flood",
+            "severity": "HIGH",
+            "timestamp": 1764432001.5,
+            "src_ip": "192.0.2.10",
+            "dst_ip": "192.0.2.20",
+            "src_port": 51000,
+            "dst_port": 443,
+            "description": "Live SYN flood rule matched.",
+            "evidence": {
+                "syn_attempts": 30,
+                "incomplete_handshakes": 24,
+                "incomplete_ratio": 0.8,
+                "capture_source": "live",
+            },
+        }
+    )
+
+    assert captured["path"] == "/api/v1/detections/rules"
+    event = captured["payload"]["events"][0]
+    assert event["rule_id"] == "TCP_SYN_FLOOD"
+    assert event["is_attack"] is True
+    assert event["classification_result"] == "rule_match"
+    assert event["severity"] == "high"
+    assert event["src_ip"] == "192.0.2.10"
+    assert event["evidence"]["syn_attempts"] == 30
+    assert result["alerts_created"] == 1
+
+
+def test_client_accepts_paired_sensor_credential():
+    client = BackendIngestClient(
+        "https://api.example.test",
+        sensor_key="paired-sensor-credential",
+    )
+    assert client.sensor_key == "paired-sensor-credential"
+    assert client.api_key == ""
