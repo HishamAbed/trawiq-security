@@ -50,7 +50,7 @@ def _packet_parts(packet: dict) -> tuple[str | None, str | None, int | None, int
     )
 
 
-def build_sensor_syn_flood_events(sensor_id: str, packets: list[dict]) -> list[RuleDetectionIn]:
+def build_sensor_syn_flood_events(\n    sensor_id: str,\n    packets: list[dict],\n    evaluation_time: datetime | None = None,\n) -> list[RuleDetectionIn]:
     """Classify SYN bursts from decoded TCP headers and emit deduplicated events."""
     decoded = []
     for packet in packets:
@@ -68,6 +68,7 @@ def build_sensor_syn_flood_events(sensor_id: str, packets: list[dict]) -> list[R
         return []
 
     events: list[RuleDetectionIn] = []
+    evaluated_at = _timestamp(evaluation_time) if evaluation_time is not None else max(item["time"] for item in decoded)
     by_destination: dict[str, list[dict]] = {}
     for item in decoded:
         by_destination.setdefault(item["dst"], []).append(item)
@@ -102,7 +103,7 @@ def build_sensor_syn_flood_events(sensor_id: str, packets: list[dict]) -> list[R
 
         mature = [
             (key, syn) for key, syn in attempts_by_key.items()
-            if (latest["time"] - syn["time"]).total_seconds() >= HANDSHAKE_GRACE_SECONDS
+            if (evaluated_at - syn["time"]).total_seconds() >= HANDSHAKE_GRACE_SECONDS
         ]
         if len(mature) < SYN_THRESHOLD:
             continue
