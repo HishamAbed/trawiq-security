@@ -1342,6 +1342,11 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     for (const alert of alerts) {
       const row = createElement("a", "recent-item");
       row.href = "#alerts";
+      row.setAttribute("aria-label", "Open details for alert " + alert.id + ": " + (alert.attack_type || "Security alert"));
+      row.addEventListener("click", event => {
+        event.preventDefault();
+        showDetails(alert.id);
+      });
       const severity = createElement("span", "pill severity-" + String(alert.severity || "unknown").toLowerCase(), alert.severity || "—");
       const summary = createElement("div");
       summary.append(
