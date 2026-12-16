@@ -1,93 +1,58 @@
-# TRAWIQ Live TCP SYN-Flood Alert Demo
+# TRAWIQ Backend-Owned TCP SYN-Flood Alert Demo
 
-This demo sends a real rule-based detection event through the existing sensor
-credential boundary and backend Alert Engine. It does not create a mock alert.
+The Sensor Agent is a passive collector. It captures packet headers and sends
+telemetry to TRAWIQ Security; the backend performs the TCP SYN-flood analysis,
+creates the detection event, and asks the Alert Engine to persist the SOC alert.
+The agent does not classify traffic or submit security events.
 
 ## Requirements
 
-- A running TRAWIQ FastAPI backend with the current database migrations applied.
-- A registered/paired sensor credential for the tenant, or the legacy ingest
-  key for a single-tenant development setup.
-- Npcap installed on Windows and the capture process running with the required
-  packet-capture permissions.
-- The V4 model artifacts available locally, because `live-ml` loads the model
-  when it starts.
-- A controlled lab with two VMs or hosts that you own.
+- Deploy the backend changes from this branch to the existing TRAWIQ backend.
+- Apply no database migration for this detector; it uses the existing sensor and
+  detection-event tables.
+- Pair the installed Sensor Agent with the same customer tenant used by the
+  dashboard.
+- Install Npcap and run the agent with the required packet-capture permissions.
+- Use an isolated lab with hosts or VMs that you own and control.
 
-## Configure PowerShell
+## Data path
 
-Prefer the per-sensor credential:
+1. The installed EXE captures packets and decodes header metadata only.
+2. Every heartbeat sends packet summaries, including TCP flags and sequence /
+   acknowledgment numbers, to `POST /api/v1/sensors/heartbeat`.
+3. TRAWIQ Security stores the packet window and evaluates the SYN-flood rule
+   inside the backend.
+4. A qualifying detection is persisted through the backend Rules ingestion
+   service and Alert Engine.
+5. The dashboard displays the generated alert and its evidence.
 
-```powershell
-$env:TRAWIQ_BACKEND_URL = "https://<your-fastapi-backend-host>"
-$env:TRAWIQ_SENSOR_KEY = "<paired-sensor-credential>"
-```
-
-For a legacy single-tenant development backend only, use:
-
-```powershell
-$env:TRAWIQ_BACKEND_URL = "http://127.0.0.1:8000"
-$env:TRAWIQ_INGEST_API_KEY = "<development-ingest-key>"
-```
-
-Do not use plain HTTP for a remote backend. The client rejects remote HTTP
-because sensor credentials must be protected in transit.
-
-## Start live capture
-
-Run from the repository root:
-
-```powershell
-py -3.14 main.py live-ml --interface "Wi-Fi" --backend-url $env:TRAWIQ_BACKEND_URL
-```
-
-Replace `Wi-Fi` with the exact adapter name printed by the interface inventory.
-Keep this process running. Confirm that the output says backend ingestion is
-enabled and that the sensor heartbeat is confirmed.
-
-## Trigger the rule in an isolated lab
-
-The default rule uses the same constants as the offline TCP analyzer:
-
-- At least 30 distinct initial TCP SYN attempts to one destination IP.
-- Within a rolling 1-second window.
-- At least 50% of the mature attempts must still have an incomplete TCP
-  three-way handshake.
-- A 250 ms grace period is allowed for ordinary handshakes to complete.
-
-Generate the test traffic only between lab systems that you own and control.
-Do not direct high-rate traffic at public hosts, production systems, or networks
-without explicit authorization. Keep the test bounded to the stated threshold.
-
-When the rule qualifies, the console prints `[LIVE RULE ALERT]` and the backend
-response includes the number of alerts created and their IDs.
+The current rule requires at least 30 distinct initial SYN attempts to one
+destination within a rolling one-second window, with at least 50% of mature
+attempts missing a completed three-way handshake after a 250 ms grace period.
+The backend keeps a bounded window of up to 1000 header summaries per sensor.
+Packet payload bytes are not transmitted.
 
 ## Verify the result
 
-1. Open the TRAWIQ SOC dashboard using a user account for the same tenant as
-   the paired sensor.
-2. Refresh the Alerts view and locate the new `TCP SYN Flood` alert.
-3. Confirm the source/destination IPs, HIGH severity, timestamp, and evidence
-   fields (`syn_attempts`, `incomplete_handshakes`, and
-   `incomplete_ratio`).
-4. The Detections view should also show the persisted rule event.
+1. Start the installed Sensor Agent and confirm its heartbeat is online.
+2. Open the TRAWIQ dashboard for the same tenant.
+3. In an isolated, authorized lab, generate a bounded SYN-flood test that meets
+   the rule threshold. Do not target public or production systems.
+4. Open Alerts and locate the backend-generated `TCP SYN Flood` alert.
+5. Review severity, source/destination IPs and ports, timestamp, recommended
+   action, and evidence fields including SYN attempts and incomplete-handshake
+   ratio.
+6. Confirm the alert appears without the Sensor Agent generating a local rule
+   event.
 
-## Local tests
+## Validation
 
-From the repository root:
-
-```powershell
-py -3.14 -m pytest -q tests/test_live_tcp_rule_detector.py tests/test_backend_ingest.py
-```
-
-Then run the complete root and backend test suites before merging:
+Run the backend unit tests, including:
 
 ```powershell
-py -3.14 -m pytest -q tests
-Set-Location backend
-py -3.14 -m pytest -q
+py -3.14 -m pytest -q backend/tests/test_sensor_detection.py backend/tests/test_sensors.py
 ```
 
-A passing unit test suite verifies the detector and payload contract. It does
-not replace the final authenticated integration test against the deployed
-backend, database, sensor credential, and dashboard.
+Run the complete backend suite before release. A passing unit suite does not
+replace the authenticated end-to-end test against the deployed backend,
+database, paired EXE, and dashboard.
