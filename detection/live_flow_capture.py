@@ -12,7 +12,6 @@ from detection.live_capture import LiveCapture
 from detection.live_flow_manager import LiveFlowManager
 from detection.live_feature_extractor import LiveFeatureExtractor
 from detection.live_packet_telemetry import summarize_packet
-from detection.live_tcp_rule_detector import LiveTCPRuleDetector
 from ml_models.predict_v4 import TrawiqV4Predictor
 
 
@@ -173,7 +172,6 @@ def main(argv=None):
         display_completed_flow(flow, predictor, backend_client)
 
     flow_manager = LiveFlowManager(on_flow=handle_completed_flow)
-    live_rule_detector = LiveTCPRuleDetector()
     captured_packets = 0
     captured_bytes = 0
     pending_packet_events = deque(maxlen=100)
@@ -192,18 +190,7 @@ def main(argv=None):
             pending_packet_events.append(packet_event)
             last_packet_at = packet_event["timestamp"]
 
-            rule_alert = live_rule_detector.process_packet(packet)
-            if rule_alert is not None:
-                try:
-                    result = backend_client.ingest_rule_detection(rule_alert)
-                    print("\n[LIVE RULE ALERT] " + rule_alert["attack_type"])
-                    print("Severity:", rule_alert["severity"])
-                    print("Source:", rule_alert["src_ip"] + ":" + str(rule_alert["src_port"]))
-                    print("Destination:", rule_alert["dst_ip"] + ":" + str(rule_alert["dst_port"]))
-                    print("Backend alerts created:", result.get("alerts_created", 0))
-                    print("Alert IDs:", result.get("alert_ids", []))
-                except Exception as error:
-                    print("\n[RULE ALERT INGESTION ERROR]", error)
+
         flow_manager.process_packet(packet)
 
         if captured_packets % 100 == 0:
