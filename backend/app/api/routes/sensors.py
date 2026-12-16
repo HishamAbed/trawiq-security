@@ -123,6 +123,7 @@ def sensor_heartbeat(
         rule_events = build_sensor_syn_flood_events(
             sensor.sensor_id,
             sensor.recent_packets or [],
+            evaluation_time=now,
         )
         if rule_events:
             ingest_rule_detections(db, rule_events, alert_engine, tenant_id)
