@@ -79,6 +79,11 @@ header{
 }
 .head-title{margin:0;font-size:30px;font-weight:800;letter-spacing:-.01em;color:#fff}
 .head-sub{margin-top:2px;font-size:16px;letter-spacing:0;color:#c6d6ea}
+.global-search{display:flex;align-items:center;gap:7px;margin-top:12px;max-width:min(560px,72vw)}
+.global-search input{flex:1;min-width:0;width:100%;padding:9px 12px;border-color:#245080;background:rgba(7,23,47,.88);font-size:12px}
+.global-search button{flex:0 0 auto;padding:9px 13px;font-size:10px}
+.global-search-hint{margin-top:4px;color:var(--muted);font-size:9px}
+@media(max-width:760px){.global-search{max-width:100%;width:100%}header{flex-wrap:wrap}.head-left{width:100%}.head-right{width:100%;justify-content:flex-start}}
 .head-right{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:14px;padding-top:6px;font-size:13px;color:#c9d8ec}
 .sys-state{display:inline-flex;align-items:center;color:var(--green);font-weight:600}
 .live-dot{display:inline-block;width:9px;height:9px;margin-right:9px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px currentColor}
@@ -619,6 +624,11 @@ html[data-theme="light"] .empty,html[data-theme="light"] .recent-empty{color:#61
   <div class="head-left">
     <h1 class="head-title">Network Security Overview</h1>
     <div class="head-sub">Network visibility and threat detection</div>
+    <form class="global-search" id="globalSearchForm" role="search">
+      <input id="globalSearchInput" type="search" placeholder="Search IP, domain, port, protocol, attack or alert…" autocomplete="off" aria-label="Search network telemetry">
+      <button class="primary" type="submit">SEARCH</button>
+    </form>
+    <div class="global-search-hint">Search recent flows, detections and SOC alerts</div>
   </div>
   <div class="head-right">
     <span class="sys-state"><i class="live-dot" id="liveDot"></i><span id="headerState">CONNECTING</span></span>
@@ -1906,6 +1916,7 @@ html[data-theme="light"] .empty,html[data-theme="light"] .recent-empty{color:#61
 
   function resetHunt() {
     $("huntQuery").value = "";
+    $("globalSearchInput").value = "";
     $("huntType").value = "all";
     renderHunt();
   }
@@ -2223,7 +2234,19 @@ html[data-theme="light"] .empty,html[data-theme="light"] .recent-empty{color:#61
   $("applyFilters").addEventListener("click", rerenderAlerts);
   $("statusFilter").addEventListener("change", rerenderAlerts);
   $("severityFilter").addEventListener("change", rerenderAlerts);
-  $("huntQuery").addEventListener("input", renderHunt);
+  $("globalSearchForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const query = $("globalSearchInput").value.trim();
+    $("huntQuery").value = query;
+    $("huntType").value = "all";
+    renderHunt();
+    $("hunt").scrollIntoView({behavior:"smooth", block:"start"});
+    $("huntQuery").focus({preventScroll:true});
+  });
+  $("huntQuery").addEventListener("input", () => {
+    $("globalSearchInput").value = $("huntQuery").value;
+    renderHunt();
+  });
   $("huntType").addEventListener("change", renderHunt);
   $("clearHunt").addEventListener("click", resetHunt);
   $("closeDetail").addEventListener("click", () => $("detailDialog").close());
