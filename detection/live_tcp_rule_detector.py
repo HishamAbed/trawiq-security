@@ -12,15 +12,21 @@ from hashlib import sha256
 from scapy.layers.inet import IP, TCP
 from scapy.layers.inet6 import IPv6
 
+from detection.rules import (
+    TCP_INCOMPLETE_RATIO_THRESHOLD,
+    TCP_SYN_THRESHOLD,
+    TCP_SYN_WINDOW_SECONDS,
+)
+
 
 class LiveTCPRuleDetector:
     """Detect high-rate TCP SYN attempts without completed handshakes."""
 
     def __init__(
         self,
-        window_seconds: float = 1.0,
-        syn_threshold: int = 30,
-        incomplete_ratio_threshold: float = 0.50,
+        window_seconds: float = TCP_SYN_WINDOW_SECONDS,
+        syn_threshold: int = TCP_SYN_THRESHOLD,
+        incomplete_ratio_threshold: float = TCP_INCOMPLETE_RATIO_THRESHOLD,
         handshake_grace_seconds: float = 0.25,
     ) -> None:
         if window_seconds <= 0:
