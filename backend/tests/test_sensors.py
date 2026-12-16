@@ -193,6 +193,32 @@ def test_sensor_heartbeat_persists_actual_packet_telemetry(
                     "dst_mac": "aa:bb:cc:dd:ee:ff",
                     "protocol": "TCP",
                     "length": 74,
+                    "layers": {
+                        "frame": {"captured_length": 74, "layer_count": 4},
+                        "ethernet": {
+                            "source_mac": "00:11:22:33:44:55",
+                            "destination_mac": "aa:bb:cc:dd:ee:ff",
+                            "ether_type": 2048,
+                        },
+                        "network": {
+                            "name": "IPv4",
+                            "version": 4,
+                            "header_length": 20,
+                            "ttl": 64,
+                            "protocol_number": 6,
+                            "source_ip": "192.168.1.20",
+                            "destination_ip": "1.1.1.1",
+                        },
+                        "transport": {
+                            "name": "TCP",
+                            "source_port": 51515,
+                            "destination_port": 443,
+                            "sequence_number": 12345,
+                            "acknowledgment_number": 0,
+                            "flags": "S",
+                            "window_size": 8192,
+                        },
+                    },
                 }
             ],
         }
@@ -211,6 +237,12 @@ def test_sensor_heartbeat_persists_actual_packet_telemetry(
     assert sensor["bytes_per_second"] == 1842.0
     assert sensor["recent_packets"][0]["protocol"] == "TCP"
     assert sensor["recent_packets"][0]["dst_ip"] == "1.1.1.1"
+    packet_layers = sensor["recent_packets"][0]["layers"]
+    assert packet_layers["ethernet"]["source_mac"] == "00:11:22:33:44:55"
+    assert packet_layers["network"]["ttl"] == 64
+    assert packet_layers["transport"]["name"] == "TCP"
+    assert packet_layers["transport"]["flags"] == "S"
+    assert packet_layers["transport"]["sequence_number"] == 12345
     assert "payload" not in sensor["recent_packets"][0]
 
     stored = db_session.get(Sensor, "sensor-test-001")
