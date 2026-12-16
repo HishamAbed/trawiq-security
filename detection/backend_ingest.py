@@ -29,7 +29,7 @@ def _utc_iso(timestamp: float) -> str:
 class BackendIngestClient:
     """Send completed live flows and their V4 predictions to FastAPI."""
 
-    def __init__(self, base_url: str, timeout: float = 3.0, api_key: str | None = None) -> None:
+    def __init__(self, base_url: str, timeout: float = 3.0, api_key: str | None = None, sensor_key: str | None = None) -> None:
         cleaned = base_url.strip().rstrip("/")
         parsed = urlsplit(cleaned)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
@@ -39,10 +39,11 @@ class BackendIngestClient:
         self.base_url = cleaned
         self.timeout = timeout
         self.api_key = api_key or os.getenv("TRAWIQ_INGEST_API_KEY", "").strip()
+        self.sensor_key = sensor_key or os.getenv("TRAWIQ_SENSOR_KEY", "").strip()
         self.sensor_id = get_sensor_id()
         self.hostname = socket.gethostname()[:255] or "unknown-host"
-        if not self.api_key:
-            raise ValueError("Set TRAWIQ_INGEST_API_KEY to the sensor API key before enabling backend ingestion.")
+        if not self.api_key and not self.sensor_key:
+            raise ValueError("Set TRAWIQ_SENSOR_KEY (paired sensor credential) or TRAWIQ_INGEST_API_KEY before enabling backend ingestion.")
 
     @staticmethod
     def build_payloads(flow: dict, prediction: dict) -> tuple[dict, dict]:
@@ -156,7 +157,9 @@ class BackendIngestClient:
             data=body,
             headers={
                 "Content-Type": "application/json",
-                "X-TRAWIQ-INGEST-KEY": self.api_key,
+                ("X-TRAWIQ-SENSOR-KEY" if self.sensor_key else "X-TRAWIQ-INGEST-KEY"): (
+                    self.sensor_key or self.api_key
+                ),
             },
             method="POST",
         )
@@ -211,3 +214,32 @@ class BackendIngestClient:
             "detection": detection_result,
             "external_flow_id": flow["external_flow_id"],
         }
+
+
+    def ingest_rule_detection(self, alert: dict) -> dict:
+        """Persist a confirmed live protocol-rule match and create a SOC alert."""
+        timestamp = float(alert["timestamp"])
+        detected_at = _utc_iso(timestamp)
+        event = {
+            "external_event_id": str(alert["external_event_id"]),
+            "rule_id": str(alert["rule_id"]),
+            "rule_name": str(alert["rule_name"]),
+            "attack_type": str(alert["attack_type"]),
+            "severity": str(alert["severity"]).lower(),
+            "classification_result": "rule_match",
+            "is_attack": True,
+            "detected_at": detected_at,
+            "src_ip": alert["src_ip"],
+            "dst_ip": alert["dst_ip"],
+            "src_port": int(alert["src_port"]),
+            "dst_port": int(alert["dst_port"]),
+            "protocol": "TCP",
+            "description": str(alert["description"]),
+            "recommended_action": (
+                "Investigate the source and destination, validate the traffic "
+                "against firewall and host telemetry, and apply containment only "
+                "after confirming the affected service."
+            ),
+            "evidence": dict(alert["evidence"]),
+        }
+        return self._post("/api/v1/detections/rules", {"events": [event]})
