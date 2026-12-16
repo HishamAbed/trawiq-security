@@ -138,7 +138,9 @@ def build_sensor_syn_flood_events(
 
             ratio = incomplete / len(mature)
             if ratio < INCOMPLETE_RATIO_THRESHOLD:
-                continue
+                # The newest mature window is benign; do not re-evaluate an
+                # earlier checkpoint that predates its completed handshakes.
+                break
 
             bucket = int(checkpoint_time.timestamp())
             identity = f"{sensor_id}|TCP_SYN_FLOOD|{dst_ip}|{bucket}"
