@@ -22,6 +22,12 @@ def test_live_syn_flood_requires_rate_and_incomplete_handshake_thresholds():
         if alert:
             alerts.append(alert)
 
+    tick = IP(src="192.0.2.30", dst="192.0.2.20") / TCP(sport=60000, dport=443, flags="A")
+    tick.time = 1000.3
+    alert = detector.process_packet(tick)
+    if alert:
+        alerts.append(alert)
+
     assert len(alerts) == 1
     assert alerts[0]["rule_id"] == "TCP_SYN_FLOOD"
     assert alerts[0]["severity"] == "HIGH"
@@ -57,13 +63,9 @@ def test_live_syn_flood_does_not_alert_when_handshakes_complete():
         ack.time = 1000.04 + index * 0.1
         detector.process_packet(ack)
 
-    assert not any(
-        detector.process_packet(
-            IP(src="192.0.2.30", dst="192.0.2.20")
-            / TCP(sport=60000, dport=443, flags="A")
-        )
-        for _ in range(1)
-    )
+    tick = IP(src="192.0.2.30", dst="192.0.2.20") / TCP(sport=60000, dport=443, flags="A")
+    tick.time = 1000.5
+    assert detector.process_packet(tick) is None
 
 
 def test_live_syn_flood_ignores_non_tcp_packets():
