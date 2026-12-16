@@ -64,29 +64,36 @@ def build_sensor_syn_flood_events(sensor_id: str, packets: list[dict]) -> list[R
             "flags": flags, "seq": seq, "ack": ack, "time": stamp,
         })
 
-    decoded.sort(key=lambda item: item["time"])
     if not decoded:
         return []
 
     events: list[RuleDetectionIn] = []
-    emitted: set[str] = set()
-    destinations = {item["dst"] for item in decoded}
+    by_destination: dict[str, list[dict]] = {}
+    for item in decoded:
+        by_destination.setdefault(item["dst"], []).append(item)
 
-    for latest in decoded:
-        dst_ip = latest["dst"]
-        if dst_ip not in destinations:
-            continue
+    for dst_ip, destination_packets in by_destination.items():
+        latest = max(destination_packets, key=lambda item: item["time"])
         window_start = latest["time"] - timedelta(seconds=SYN_WINDOW_SECONDS)
         window = [
-            item for item in decoded
-            if item["dst"] == dst_ip and window_start <= item["time"] <= latest["time"]
+            item for item in destination_packets
+            if window_start <= item["time"] <= latest["time"]
         ]
+
         attempts_by_key: dict[tuple, dict] = {}
+        synacks: dict[tuple, int] = {}
+        final_acks: set[tuple] = set()
         for item in window:
             flags = item["flags"]
             if "S" in flags and "A" not in flags:
                 key = (item["src"], item["sport"], item["dst"], item["dport"], item["seq"])
                 attempts_by_key.setdefault(key, item)
+            elif "S" in flags and "A" in flags and item["ack"] is not None:
+                key = (item["src"], item["dst"], item["sport"], item["dport"], item["ack"])
+                if item["seq"] is not None:
+                    synacks[key] = item["seq"]
+            elif "A" in flags and "S" not in flags and item["ack"] is not None:
+                final_acks.add((item["src"], item["dst"], item["sport"], item["dport"], item["ack"]))
 
         if len(attempts_by_key) < SYN_THRESHOLD:
             continue
@@ -100,27 +107,13 @@ def build_sensor_syn_flood_events(sensor_id: str, packets: list[dict]) -> list[R
 
         incomplete = 0
         for key, syn in mature:
-            synack = None
-            for response in window:
-                if (
-                    "S" in response["flags"] and "A" in response["flags"]
-                    and response["src"] == syn["dst"] and response["dst"] == syn["src"]
-                    and response["sport"] == syn["dport"] and response["dport"] == syn["sport"]
-                    and syn["seq"] is not None and response["ack"] == ((syn["seq"] + 1) % (2**32))
-                ):
-                    synack = response
-                    break
-            completed = False
-            if synack is not None and synack["seq"] is not None:
-                for final_ack in window:
-                    if (
-                        "A" in final_ack["flags"] and "S" not in final_ack["flags"]
-                        and final_ack["src"] == syn["src"] and final_ack["dst"] == syn["dst"]
-                        and final_ack["sport"] == syn["sport"] and final_ack["dport"] == syn["dport"]
-                        and final_ack["ack"] == ((synack["seq"] + 1) % (2**32))
-                    ):
-                        completed = True
-                        break
+            src, sport, dst, dport, client_seq = key
+            synack_seq = synacks.get((
+                dst, src, dport, sport, (int(client_seq) + 1) % (2**32)
+            ))
+            completed = synack_seq is not None and (
+                src, dst, sport, dport, (int(synack_seq) + 1) % (2**32)
+            ) in final_acks
             if not completed:
                 incomplete += 1
 
@@ -131,11 +124,8 @@ def build_sensor_syn_flood_events(sensor_id: str, packets: list[dict]) -> list[R
         bucket = int(latest["time"].timestamp())
         identity = f"{sensor_id}|TCP_SYN_FLOOD|{dst_ip}|{bucket}"
         external_id = "sensor-rule-" + sha256(identity.encode()).hexdigest()[:48]
-        if external_id in emitted:
-            continue
-        emitted.add(external_id)
-
         sample = mature[0][1]
+
         events.append(RuleDetectionIn(
             external_event_id=external_id,
             rule_id="TCP_SYN_FLOOD",
