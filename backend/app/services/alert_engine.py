@@ -281,10 +281,10 @@ class AlertEngine:
         """
         Find an active alert for conservative correlation, with row-level locking.
 
-        Correlation requires:
-        1. An explicit flow identifier (internal flow_id or external_flow_id).
-        2. An active alert ('new' or 'investigating') on that exact flow.
-        3. Compatible attack_type (case-insensitive normalized match).
+        Correlation uses an explicit flow identifier when available. For
+        packet-derived events without a completed flow record, it falls back
+        to the exact source/destination IP, port, and protocol tuple. In both
+        cases the alert must be active and the attack type must match.
 
         **Caller must acquire the advisory lock before calling this method.**
         ``SELECT … FOR UPDATE`` is applied on PostgreSQL/MySQL to prevent
@@ -298,17 +298,28 @@ class AlertEngine:
         correctness.  For production PostgreSQL concurrency tests see the
         ``pg_session`` fixture and ``tests/test_transaction_safety.py``.
         """
-        if event.flow_id is None and not event.external_flow_id:
-            return None
-
         stmt = select(Alert).where(
             Alert.tenant_id == event.tenant_id,
             Alert.status.in_(ACTIVE_ALERT_STATUSES),
         )
         if event.flow_id is not None:
             stmt = stmt.where(Alert.flow_id == event.flow_id)
-        else:
+        elif event.external_flow_id:
             stmt = stmt.where(Alert.external_flow_id == event.external_flow_id)
+        elif event.src_ip and event.dst_ip and event.protocol:
+            stmt = stmt.where(
+                Alert.src_ip == event.src_ip,
+                Alert.dst_ip == event.dst_ip,
+                Alert.dst_port == event.dst_port,
+                Alert.protocol == event.protocol,
+            )
+            # SYN-flood source ports are commonly ephemeral and vary across
+            # attempts, so correlate that rule by source/destination host and
+            # destination service rather than one representative source port.
+            if event.rule_id != "TCP_SYN_FLOOD":
+                stmt = stmt.where(Alert.src_port == event.src_port)
+        else:
+            return None
 
         # Apply row-level lock only on dialects that support it.
         if _dialect_supports_for_update(db):
@@ -369,7 +380,20 @@ class AlertEngine:
         flow_key = (
             str(event.flow_id)
             if event.flow_id is not None
-            else (event.external_flow_id or "")
+            else (
+                event.external_flow_id
+                or (
+                    (
+                        f"packet:{event.tenant_id}:{event.src_ip}:"
+                        f"{event.dst_ip}:{event.dst_port}:{event.protocol}"
+                        if event.rule_id == "TCP_SYN_FLOOD"
+                        else f"packet:{event.tenant_id}:{event.src_ip}:{event.src_port}:"
+                        f"{event.dst_ip}:{event.dst_port}:{event.protocol}"
+                    )
+                    if event.src_ip and event.dst_ip and event.protocol
+                    else ""
+                )
+            )
         )
         if flow_key:
             _acquire_correlation_advisory_lock(db, flow_key, attack_type)

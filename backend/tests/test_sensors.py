@@ -4,6 +4,9 @@ from datetime import timedelta
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
+from sqlalchemy import select
+
+from app.db.models.alert import Alert
 
 from app.db.base import utc_now
 from app.db.models.sensor import Sensor
@@ -217,3 +220,69 @@ def test_sensor_heartbeat_persists_actual_packet_telemetry(
     assert stored is not None
     assert stored.packet_count == 125
     assert len(stored.recent_packets) == 1
+
+
+def test_sensor_heartbeat_runs_backend_syn_flood_detection(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    payload = _heartbeat_payload()
+    base_time = utc_now() - timedelta(seconds=0.5)
+    packets = []
+    for index in range(30):
+        packets.append({
+            "timestamp": base_time.isoformat(),
+            "interface_name": "Wi-Fi",
+            "direction": "OBSERVED",
+            "src_ip": "192.0.2.10",
+            "dst_ip": "198.51.100.20",
+            "src_port": 40000 + index,
+            "dst_port": 443,
+            "protocol": "TCP",
+            "length": 60,
+            "layers": {
+                "transport": {
+                    "name": "TCP",
+                    "flags": "S",
+                    "sequence_number": 1000 + index,
+                    "acknowledgment_number": 0,
+                }
+            },
+        })
+    packets.append({
+        "timestamp": utc_now().isoformat(),
+        "interface_name": "Wi-Fi",
+        "direction": "OBSERVED",
+        "src_ip": "192.0.2.10",
+        "dst_ip": "198.51.100.20",
+        "src_port": 41000,
+        "dst_port": 443,
+        "protocol": "TCP",
+        "length": 60,
+        "layers": {
+            "transport": {
+                "name": "TCP",
+                "flags": "S",
+                "sequence_number": 9000,
+                "acknowledgment_number": 0,
+            }
+        },
+    })
+    payload.update({
+        "capture_state": "capturing",
+        "packet_count": len(packets),
+        "byte_count": len(packets) * 60,
+        "recent_packets": packets,
+    })
+
+    response = client.post("/api/v1/sensors/heartbeat", json=payload)
+
+    assert response.status_code == 200
+    alert = db_session.scalar(
+        select(Alert).where(Alert.attack_type == "TCP SYN Flood")
+    )
+    assert alert is not None
+    assert alert.severity == "high"
+    assert alert.src_ip == "192.0.2.10"
+    assert alert.dst_ip == "198.51.100.20"
+    assert alert.occurrence_count >= 1

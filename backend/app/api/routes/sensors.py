@@ -1,15 +1,19 @@
 """Sensor heartbeat and operator-controlled network-interface selection."""
 
 from datetime import timedelta, timezone
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_tenant_id, get_database_session
+from app.api.deps import get_alert_engine, get_current_tenant_id, get_database_session
 from app.db.base import utc_now
 from app.db.models.sensor import Sensor
+from app.services.alert_engine import AlertEngine
+from app.services.ingestion import ingest_rule_detections
+from app.services.sensor_detection import build_sensor_syn_flood_events
 from app.schemas.sensor import (
     SensorHeartbeatRequest,
     SensorHeartbeatResponse,
@@ -19,6 +23,7 @@ from app.schemas.sensor import (
 )
 
 router = APIRouter(prefix="/api/v1/sensors", tags=["Sensors"])
+logger = logging.getLogger("trawiq.backend.sensor_detection")
 SENSOR_ONLINE_WINDOW = timedelta(seconds=30)
 
 
@@ -40,6 +45,7 @@ def sensor_heartbeat(
     payload: SensorHeartbeatRequest,
     request: Request,
     db: Session = Depends(get_database_session),
+    alert_engine: AlertEngine = Depends(get_alert_engine),
     tenant_id: int = Depends(get_current_tenant_id),
 ) -> SensorHeartbeatResponse:
     """Register or refresh one sensor and return its requested capture adapter."""
@@ -97,7 +103,7 @@ def sensor_heartbeat(
             sensor.last_packet_at = payload.last_packet_at
         if payload.recent_packets:
             new_packets = [item.model_dump(mode="json") for item in payload.recent_packets]
-            sensor.recent_packets = ((sensor.recent_packets or []) + new_packets)[-100:]
+            sensor.recent_packets = ((sensor.recent_packets or []) + new_packets)[-1000:]
         if sensor.requested_interface not in available_names:
             sensor.requested_interface = payload.active_interface
 
@@ -110,6 +116,20 @@ def sensor_heartbeat(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Could not persist sensor heartbeat.",
         ) from exc
+
+    # Packet capture is deliberately passive in the agent. TRAWIQ Security
+    # classifies the accumulated header telemetry and owns alert creation.
+    try:
+        rule_events = build_sensor_syn_flood_events(
+            sensor.sensor_id,
+            sensor.recent_packets or [],
+            evaluation_time=now,
+        )
+        if rule_events:
+            ingest_rule_detections(db, rule_events, alert_engine, tenant_id)
+    except Exception:
+        db.rollback()
+        logger.exception("Backend packet-telemetry detection failed for sensor %s", sensor.sensor_id)
 
     return SensorHeartbeatResponse(
         sensor_id=sensor.sensor_id,

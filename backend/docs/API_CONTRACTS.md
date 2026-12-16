@@ -136,9 +136,9 @@ The heartbeat includes:
 - `packet_count` / `byte_count`: totals for the current sensor process session.
 - `packets_per_second` / `bytes_per_second`: average rates since the previous successful heartbeat.
 - `last_packet_at`: timestamp of the last packet observed.
-- `recent_packets`: up to 100 recent packet-header summaries.
+- `recent_packets`: up to 1000 recent packet-header summaries.
 
-Each packet summary contains timestamp, adapter, direction, source/destination IP and MAC addresses, ports when present, protocol, and packet length. Packet payload bytes are deliberately excluded. The backend retains at most the latest 100 packet headers per sensor. The SOC dashboard polls the sensor endpoint every two seconds and renders the feed separately from completed bidirectional flows.
+Each packet summary contains timestamp, adapter, direction, source/destination IP and MAC addresses, ports when present, protocol, packet length, and decoded protocol-layer metadata. For TCP, the transport layer includes flags, sequence number, and acknowledgment number. Packet payload bytes are deliberately excluded. The Sensor Agent is a passive collector: it does not classify attacks or submit rule events. The backend analyzes the stored packet-header window and creates detection events and SOC alerts itself. The backend retains at most the latest 1000 packet headers per sensor. The SOC dashboard polls the sensor endpoint every two seconds and renders the feed separately from completed bidirectional flows.
 
 Example packet entry:
 
@@ -161,6 +161,18 @@ Example packet entry:
 The feed reflects only packets visible to the selected capture adapter. Selecting a Wi-Fi adapter does not guarantee visibility into other wireless clients' unicast traffic.
 
 ---
+
+
+### Backend-owned TCP SYN Flood analysis
+
+The backend evaluates TCP packet-header telemetry from the sensor's bounded
+recent-packet window. The current rule requires at least 30 distinct initial
+SYN attempts to one destination in a rolling one-second window, and at least
+50% of mature attempts must lack a completed SYN/SYN-ACK/ACK handshake after a
+250 ms grace period. A qualifying result is converted into a backend-owned
+Rules Detection event and passed to the Alert Engine. The sensor never sends a
+pre-classified SYN Flood event. Event IDs are deterministic per sensor,
+destination, and one-second time bucket to prevent duplicate alert creation.
 
 ## 7. Customer Accounts and Sensor Enrollment
 

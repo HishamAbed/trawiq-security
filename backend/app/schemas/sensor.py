@@ -49,7 +49,7 @@ class SensorHeartbeatRequest(BaseModel):
     packets_per_second: float = Field(default=0, ge=0, le=10_000_000)
     bytes_per_second: float = Field(default=0, ge=0, le=1_000_000_000_000)
     last_packet_at: datetime | None = None
-    recent_packets: list[PacketTelemetryIn] = Field(default_factory=list, max_length=100)
+    recent_packets: list[PacketTelemetryIn] = Field(default_factory=list, max_length=1000)
 
 
 class SensorHeartbeatResponse(BaseModel):

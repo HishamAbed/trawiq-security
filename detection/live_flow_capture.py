@@ -189,6 +189,8 @@ def main(argv=None):
             packet_event = summarize_packet(packet, selected)
             pending_packet_events.append(packet_event)
             last_packet_at = packet_event["timestamp"]
+
+
         flow_manager.process_packet(packet)
 
         if captured_packets % 100 == 0:

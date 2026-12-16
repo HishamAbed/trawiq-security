@@ -195,3 +195,54 @@ def test_alert_engine_prevents_duplicate_processing_and_benign_ml(
     assert first.alert.severity == "unknown"
     assert second.generated is False
     assert second.correlated is False
+
+
+def test_alert_engine_correlates_packet_events_without_flow_by_five_tuple(
+    db_session: Session, test_settings: Settings
+) -> None:
+    engine = AlertEngine(settings=test_settings)
+    first = DetectionEvent(
+        external_event_id="packet-event-1",
+        source="rules",
+        attack_type="TCP SYN Flood",
+        classification_result="rule_match",
+        is_attack=True,
+        severity="high",
+        rule_id="TCP_SYN_FLOOD",
+        src_ip="192.0.2.10",
+        dst_ip="198.51.100.20",
+        src_port=41000,
+        dst_port=443,
+        protocol="TCP",
+        detected_at=datetime(2026, 11, 28, 18, 0, 1, tzinfo=timezone.utc),
+        evidence={},
+    )
+    second = DetectionEvent(
+        external_event_id="packet-event-2",
+        source="rules",
+        attack_type="TCP SYN Flood",
+        classification_result="rule_match",
+        is_attack=True,
+        severity="high",
+        rule_id="TCP_SYN_FLOOD",
+        src_ip="192.0.2.10",
+        dst_ip="198.51.100.20",
+        src_port=41000,
+        dst_port=443,
+        protocol="TCP",
+        detected_at=datetime(2026, 11, 28, 18, 0, 2, tzinfo=timezone.utc),
+        evidence={},
+    )
+    db_session.add_all([first, second])
+    db_session.flush()
+
+    created = engine.process_event(db_session, first)
+    correlated = engine.process_event(db_session, second)
+
+    assert created.generated is True
+    assert created.alert is not None
+    assert correlated.generated is False
+    assert correlated.correlated is True
+    assert correlated.alert is not None
+    assert correlated.alert.id == created.alert.id
+    assert correlated.alert.occurrence_count == 2

@@ -380,6 +380,30 @@ tbody tr:hover{background:rgba(30,110,200,.10)}
 dialog{max-height:85vh;overflow:auto;padding:22px;border:1px solid #20497c;border-radius:14px;background:#081a36;color:var(--text)}
 dialog::backdrop{background:#000b}
 .dialog{width:min(780px,calc(100% - 24px));padding:21px}
+
+.alert-detail-dialog{width:min(960px,calc(100% - 24px));max-height:88vh;overflow:auto}
+.alert-detail-head{position:sticky;top:-21px;z-index:3;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:5px 0 15px;background:#0b1726;border-bottom:1px solid #20364d}
+.alert-detail-head h2{margin:5px 0;font-size:22px}
+.alert-detail-head .eyebrow{font-size:9px;font-weight:900;letter-spacing:.14em;color:var(--cyan)}
+.alert-detail-body{display:grid;gap:14px;padding-top:15px}
+.alert-detail-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.alert-detail-stat,.alert-detail-card{min-width:0;padding:13px;border:1px solid #203a52;border-radius:11px;background:#102238}
+.alert-detail-stat span,.alert-detail-field span{display:block;color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.alert-detail-stat strong{display:block;margin-top:6px;font-size:15px;overflow-wrap:anywhere}
+.alert-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.alert-detail-card h3{margin:0 0 10px;font-size:12px;letter-spacing:.04em}
+.alert-detail-card p{margin:0;color:#c7d7eb;font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+.alert-detail-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.alert-detail-field{min-width:0;padding:9px;border-radius:8px;background:#0b1726}
+.alert-detail-field strong{display:block;margin-top:5px;color:#dceafa;font-size:11px;font-weight:650;overflow-wrap:anywhere;white-space:pre-wrap}
+.alert-detail-event{padding:12px;border:1px solid #29445d;border-radius:10px;background:#0b1a2a}
+.alert-detail-event+.alert-detail-event{margin-top:9px}
+.alert-detail-event-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:9px}
+.alert-detail-event-head strong{font-size:12px}
+.alert-detail-event pre{margin:10px 0 0;max-height:240px;overflow:auto}
+.alert-detail-empty{padding:12px;border:1px dashed #35516b;border-radius:9px;color:var(--muted);font-size:11px}
+@media(max-width:650px){.alert-detail-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.alert-detail-grid{grid-template-columns:1fr}.alert-detail-fields{grid-template-columns:1fr}.alert-detail-head h2{font-size:18px}}
+
 pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* Packet inspector */
@@ -728,7 +752,13 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
 
 <dialog id="packetDetailDialog" class="packet-inspector" aria-labelledby="packetDetailTitle"><div class="packet-inspector-head"><div><h2 id="packetDetailTitle">PACKET INSPECTOR</h2><div class="packet-inspector-sub" id="packetDetailSubtitle">Decoded packet headers</div></div><button id="closePacketDetail" class="small ghost" type="button">Close</button></div><div class="packet-inspector-summary" id="packetDetailSummary"></div><div id="packetLayerList"></div></dialog>
 
-<dialog id="detailDialog" class="dialog"><div class="panel-head"><h2 id="detailTitle">Alert details</h2><button id="closeDetail" class="small ghost" type="button">Close</button></div><pre id="detailBody">Loading…</pre></dialog>
+<dialog id="detailDialog" class="dialog alert-detail-dialog" aria-labelledby="detailTitle">
+  <div class="alert-detail-head">
+    <div><div class="eyebrow">SECURITY INCIDENT · INVESTIGATION</div><h2 id="detailTitle">Alert details</h2><div class="sub" id="detailSubtitle">Complete alert context and detection evidence</div></div>
+    <button id="closeDetail" class="small ghost" type="button">Close</button>
+  </div>
+  <div id="detailBody" class="alert-detail-body" aria-live="polite"><div class="empty">Loading alert evidence…</div></div>
+</dialog>
 
 <script>
 (() => {
@@ -755,6 +785,8 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     sensorPollBusy: false,
     refreshTimer: null,
     sparklines: {},
+    knownAlertIds: new Set(),
+    alertsInitialized: false,
   };
 
   /* =====================================================================
@@ -1310,6 +1342,11 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     for (const alert of alerts) {
       const row = createElement("a", "recent-item");
       row.href = "#alerts";
+      row.setAttribute("aria-label", "Open details for alert " + alert.id + ": " + (alert.attack_type || "Security alert"));
+      row.addEventListener("click", event => {
+        event.preventDefault();
+        showDetails(alert.id);
+      });
       const severity = createElement("span", "pill severity-" + String(alert.severity || "unknown").toLowerCase(), alert.severity || "—");
       const summary = createElement("div");
       summary.append(
@@ -1389,7 +1426,13 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
   }
 
   function renderAlerts(payload) {
-    state.alerts = asList(payload.items);
+    const incomingAlerts = asList(payload.items);
+    const newlyArrived = state.alertsInitialized
+      ? incomingAlerts.filter(alert => !state.knownAlertIds.has(Number(alert.id)) && alert.status === "new")
+      : [];
+    state.knownAlertIds = new Set(incomingAlerts.map(alert => Number(alert.id)));
+    state.alertsInitialized = true;
+    state.alerts = incomingAlerts;
     const statusFilter = $("statusFilter").value;
     const severityFilter = $("severityFilter").value;
     const visible = state.alerts.filter(alert =>
@@ -1418,6 +1461,12 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     }
     renderActions();
     renderHunt();
+    // On subsequent refreshes, automatically open the newest newly-created alert.
+    // Initial page load never opens historical alerts.
+    if (newlyArrived.length) {
+      const newest = newlyArrived[0];
+      window.setTimeout(() => showDetails(newest.id), 0);
+    }
   }
 
   /** Re-apply the alert filters to the alerts already loaded. */
@@ -1502,23 +1551,138 @@ pre{padding:14px;border-radius:9px;background:#081522;color:#c7d7eb;font-size:11
     }
   }
 
+  function addAlertDetailField(target, label, value) {
+    const field = createElement("div", "alert-detail-field");
+    field.append(createElement("span", "", label), createElement("strong", "", safe(value)));
+    target.append(field);
+  }
+
+  function renderAlertDetailObject(target, value) {
+    const entries = value && typeof value === "object" && !Array.isArray(value)
+      ? Object.entries(value) : [];
+    if (!entries.length) {
+      target.append(createElement("div", "alert-detail-empty", "No additional evidence was attached to this record."));
+      return;
+    }
+    const grid = createElement("div", "alert-detail-fields");
+    for (const [key, item] of entries) {
+      const rendered = item && typeof item === "object" ? JSON.stringify(item, null, 2) : item;
+      addAlertDetailField(grid, key.replace(/_/g, " "), rendered);
+    }
+    target.append(grid);
+  }
+
+  function renderAlertDetails(detail) {
+    const body = $("detailBody");
+    body.replaceChildren();
+
+    const summary = createElement("div", "alert-detail-summary");
+    const stats = [
+      ["Severity", safe(detail.severity).toUpperCase()],
+      ["Workflow status", safe(detail.status).replace(/_/g, " ")],
+      ["Occurrences", formatCount(detail.occurrence_count)],
+      ["Protocol", safe(detail.protocol)],
+    ];
+    for (const [label, value] of stats) {
+      const card = createElement("div", "alert-detail-stat");
+      card.append(createElement("span", "", label), createElement("strong", "", value));
+      summary.append(card);
+    }
+    body.append(summary);
+
+    const grid = createElement("div", "alert-detail-grid");
+    const overview = createElement("section", "alert-detail-card");
+    overview.append(createElement("h3", "", "ATTACK SUMMARY"));
+    overview.append(createElement("p", "", detail.description || "No description was supplied."));
+    const recommended = createElement("section", "alert-detail-card");
+    recommended.append(createElement("h3", "", "RECOMMENDED ANALYST ACTION"));
+    recommended.append(createElement("p", "", detail.recommended_action || "Review the related traffic and validate both endpoints."));
+    grid.append(overview, recommended);
+    body.append(grid);
+
+    const network = createElement("section", "alert-detail-card");
+    network.append(createElement("h3", "", "NETWORK CONTEXT"));
+    const networkFields = createElement("div", "alert-detail-fields");
+    [
+      ["Source IP", detail.src_ip], ["Source port", detail.src_port],
+      ["Destination IP", detail.dst_ip], ["Destination port", detail.dst_port],
+      ["Protocol", detail.protocol], ["Internal flow ID", detail.flow_id],
+      ["External flow ID", detail.external_flow_id],
+      ["Detection sources", asList(detail.detection_sources).join(", ") || "—"],
+    ].forEach(([label, value]) => addAlertDetailField(networkFields, label, value));
+    network.append(networkFields);
+    body.append(network);
+
+    const timeline = createElement("section", "alert-detail-card");
+    timeline.append(createElement("h3", "", "TIMELINE"));
+    const timeFields = createElement("div", "alert-detail-fields");
+    [
+      ["First seen", dateText(detail.first_seen)],
+      ["Last seen", dateText(detail.last_seen)],
+      ["Alert created", dateText(detail.created_at)],
+      ["Last updated", dateText(detail.updated_at)],
+    ].forEach(([label, value]) => addAlertDetailField(timeFields, label, value));
+    timeline.append(timeFields);
+    body.append(timeline);
+
+    const evidence = createElement("section", "alert-detail-card");
+    evidence.append(createElement("h3", "", "CORRELATED ALERT EVIDENCE"));
+    renderAlertDetailObject(evidence, detail.evidence_summary);
+    body.append(evidence);
+
+    const eventsCard = createElement("section", "alert-detail-card");
+    const events = asList(detail.detection_events);
+    eventsCard.append(createElement("h3", "", "DETECTION EVENTS (" + events.length + ")"));
+    if (!events.length) {
+      eventsCard.append(createElement("div", "alert-detail-empty", "No linked detection events were returned for this alert."));
+    } else {
+      for (const event of events) {
+        const item = createElement("article", "alert-detail-event");
+        const head = createElement("div", "alert-detail-event-head");
+        const sourceName = event.source === "rules" ? (event.rule_name || event.rule_id || "Rule detection")
+          : (event.model_name || "ML detection");
+        head.append(createElement("strong", "", sourceName));
+        head.append(createElement("span", "pill severity-" + String(event.severity || "unknown").toLowerCase(), safe(event.severity)));
+        item.append(head);
+        const fields = createElement("div", "alert-detail-fields");
+        [
+          ["Event ID", event.id], ["External event ID", event.external_event_id],
+          ["Source", event.source], ["Rule ID", event.rule_id],
+          ["Prediction", event.predicted_class], ["Classification", event.classification_result],
+          ["Attack signal", event.is_attack === true ? "Yes" : event.is_attack === false ? "No" : "Needs review"],
+          ["Confidence", event.confidence_score == null ? "—" : (Number(event.confidence_score) * 100).toFixed(1) + "%"],
+          ["Source endpoint", endpoint(event.src_ip, event.src_port)],
+          ["Destination endpoint", endpoint(event.dst_ip, event.dst_port)],
+          ["Protocol", event.protocol], ["Detected at", dateText(event.detected_at)],
+          ["Flow ID", event.flow_id], ["Model version", event.model_version],
+        ].forEach(([label, value]) => addAlertDetailField(fields, label, value));
+        item.append(fields);
+        const eventEvidence = createElement("details");
+        const eventSummary = createElement("summary", "", "View raw detection evidence");
+        eventEvidence.append(eventSummary);
+        const evidencePre = createElement("pre");
+        evidencePre.textContent = JSON.stringify(event.evidence || {}, null, 2);
+        eventEvidence.append(evidencePre);
+        item.append(eventEvidence);
+        eventsCard.append(item);
+      }
+    }
+    body.append(eventsCard);
+  }
+
   async function showDetails(id) {
-    $("detailTitle").textContent = "Alert #" + id + " · analyst inspection";
-    $("detailBody").textContent = "Loading alert evidence…";
-    $("detailDialog").showModal();
+    $("detailTitle").textContent = "Alert #" + id + " · analyst investigation";
+    $("detailSubtitle").textContent = "Loading alert context and correlated detection evidence…";
+    $("detailBody").replaceChildren(createElement("div", "alert-detail-empty", "Loading alert evidence…"));
+    if (!$("detailDialog").open) $("detailDialog").showModal();
     try {
       const detail = await api("/api/v1/alerts/" + encodeURIComponent(id));
-      const summary = {
-        id: detail.id, attack_type: detail.attack_type, severity: detail.severity, status: detail.status,
-        source: detail.src_ip, destination: detail.dst_ip, source_port: detail.src_port,
-        destination_port: detail.dst_port, protocol: detail.protocol,
-        description: detail.description, recommended_action: detail.recommended_action,
-        occurrence_count: detail.occurrence_count, detection_sources: detail.detection_sources,
-        evidence_summary: detail.evidence_summary, detection_events: detail.detection_events,
-      };
-      $("detailBody").textContent = JSON.stringify(summary, null, 2);
+      $("detailTitle").textContent = "Alert #" + detail.id + " · " + (detail.attack_type || "Security alert");
+      $("detailSubtitle").textContent = "Created " + dateText(detail.created_at) + " · " + asList(detail.detection_sources).join(", ");
+      renderAlertDetails(detail);
     } catch (error) {
-      $("detailBody").textContent = error.message;
+      $("detailSubtitle").textContent = "Unable to load the complete alert record.";
+      $("detailBody").replaceChildren(createElement("div", "alert-detail-empty", error.message));
     }
   }
 
