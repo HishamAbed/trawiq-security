@@ -196,14 +196,14 @@ def main(argv=None):
             if rule_alert is not None:
                 try:
                     result = backend_client.ingest_rule_detection(rule_alert)
-                    print("\\n[LIVE RULE ALERT] " + rule_alert["attack_type"])
+                    print("\n[LIVE RULE ALERT] " + rule_alert["attack_type"])
                     print("Severity:", rule_alert["severity"])
                     print("Source:", rule_alert["src_ip"] + ":" + str(rule_alert["src_port"]))
                     print("Destination:", rule_alert["dst_ip"] + ":" + str(rule_alert["dst_port"]))
                     print("Backend alerts created:", result.get("alerts_created", 0))
                     print("Alert IDs:", result.get("alert_ids", []))
                 except Exception as error:
-                    print("\\n[RULE ALERT INGESTION ERROR]", error)
+                    print("\n[RULE ALERT INGESTION ERROR]", error)
         flow_manager.process_packet(packet)
 
         if captured_packets % 100 == 0:
