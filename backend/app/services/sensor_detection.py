@@ -75,8 +75,10 @@ def build_sensor_syn_flood_events(sensor_id: str, packets: list[dict]) -> list[R
     for dst_ip, destination_packets in by_destination.items():
         latest = max(destination_packets, key=lambda item: item["time"])
         window_start = latest["time"] - timedelta(seconds=SYN_WINDOW_SECONDS)
+        # Include both request and reverse-direction response packets so
+        # completed three-way handshakes are not misclassified as incomplete.
         window = [
-            item for item in destination_packets
+            item for item in decoded
             if window_start <= item["time"] <= latest["time"]
         ]
 
