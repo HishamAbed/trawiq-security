@@ -50,7 +50,11 @@ def _packet_parts(packet: dict) -> tuple[str | None, str | None, int | None, int
     )
 
 
-def build_sensor_syn_flood_events(\n    sensor_id: str,\n    packets: list[dict],\n    evaluation_time: datetime | None = None,\n) -> list[RuleDetectionIn]:
+def build_sensor_syn_flood_events(
+    sensor_id: str,
+    packets: list[dict],
+    evaluation_time: datetime | None = None,
+) -> list[RuleDetectionIn]:
     """Classify SYN bursts from decoded TCP headers and emit deduplicated events."""
     decoded = []
     for packet in packets:
