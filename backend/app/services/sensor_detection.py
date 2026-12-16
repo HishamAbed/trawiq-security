@@ -87,7 +87,7 @@ def build_sensor_syn_flood_events(sensor_id: str, packets: list[dict]) -> list[R
         final_acks: set[tuple] = set()
         for item in window:
             flags = item["flags"]
-            if "S" in flags and "A" not in flags:
+            if "S" in flags and "A" not in flags and item["seq"] is not None:
                 key = (item["src"], item["sport"], item["dst"], item["dport"], item["seq"])
                 attempts_by_key.setdefault(key, item)
             elif "S" in flags and "A" in flags and item["ack"] is not None:
