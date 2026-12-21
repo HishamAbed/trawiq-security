@@ -17,6 +17,8 @@
 /* ---------- 1. Design tokens & base ---------- */
 :root{
   color-scheme:dark;
+  --dialog-bg:#07172d;--dialog-text:#e6f1ff;--dialog-line:#1d4775;--dialog-card:#0a203e;
+  --status-good:#6ee7a8;--status-warn:#ffd27a;--status-bad:#ff9aa5;
   --text:#e6f1ff;--muted:#8aa3c4;--cyan:#22d3ee;--blue:#38bdf8;--accent:#2ee6ff;
   --green:#22e57a;--amber:#ffb020;--red:#ff3b4f;--radius:14px;
   --glow:0 0 0 1px rgba(46,230,255,.08),0 0 22px rgba(30,160,255,.10),inset 0 1px 0 rgba(120,200,255,.06);
@@ -569,6 +571,56 @@ html[data-theme="light"] .pill.bad,html[data-theme="light"] .state-pill.offline{
 html[data-theme="light"] .pill.warn{background:#fff5df;color:#89540b;border-color:#f0d9a8}
 html[data-theme="light"] .empty,html[data-theme="light"] .recent-empty{color:#617991}
 
+/* Light theme: dialogs, badges and panels that otherwise keep dark-theme colours */
+html[data-theme="light"]{--dialog-bg:#fff;--dialog-text:#29435f;--dialog-line:#d5e1ed;--dialog-card:#f1f6fc;--status-good:#12663f;--status-warn:#89540b;--status-bad:#a92537}
+html[data-theme="light"] dialog{background:#fff;color:#29435f;border-color:#d1deec}
+html[data-theme="light"] dialog::backdrop{background:rgba(20,40,65,.55)}
+html[data-theme="light"] dialog h2{color:#173451}
+html[data-theme="light"] .alert-detail-head,html[data-theme="light"] .packet-inspector-head{background:#fff;border-bottom-color:#d9e4ef}
+html[data-theme="light"] .alert-detail-stat,html[data-theme="light"] .packet-inspector-stat,html[data-theme="light"] .alert-detail-event{background:#f1f6fc;border-color:#d9e4ef}
+html[data-theme="light"] .alert-detail-stat strong,html[data-theme="light"] .packet-inspector-stat strong,html[data-theme="light"] .alert-detail-event-head strong{color:#173b5d}
+html[data-theme="light"] .alert-detail-card p{color:#29435f}
+html[data-theme="light"] .alert-detail-field{background:#eaf1f9}
+html[data-theme="light"] .alert-detail-field strong{color:#183a5b}
+html[data-theme="light"] .alert-detail-event summary{color:#075f91}
+html[data-theme="light"] .alert-detail-empty{border-color:#c3d3e4;color:#526b85}
+html[data-theme="light"] pre{background:#eaf1f9;color:#183a5b}
+html[data-theme="light"] .packet-layer{background:#f1f6fc;border-color:#d9e4ef}
+html[data-theme="light"] .packet-layer summary{color:#173b5d}
+html[data-theme="light"] .packet-layer-grid{background:#d9e4ef;border-top-color:#d9e4ef}
+html[data-theme="light"] .packet-layer-field{background:#fff}
+html[data-theme="light"] .packet-layer-field code{color:#075f91}
+html[data-theme="light"] .action-item{background:#f7faff;border-color:#d7e2ee}
+html[data-theme="light"] .action-title{color:#173b5d}
+html[data-theme="light"] .action-desc{color:#3e5874}
+html[data-theme="light"] .pill.severity-critical{background:#c72f43;border-color:#c72f43;color:#fff}
+html[data-theme="light"] .pill.severity-high{background:#ffeadd;border-color:#f3b68d;color:#9a3f08}
+html[data-theme="light"] .pill.severity-medium{background:#fff3d6;border-color:#ecd08f;color:#7d4c05}
+html[data-theme="light"] .pill.severity-low{background:#e0f1fb;border-color:#a9d3ec;color:#0b5c8a}
+html[data-theme="light"] .pill.status-new{color:#89540b}
+html[data-theme="light"] .pill.status-investigating{color:#1b5fa8}
+html[data-theme="light"] .pill.status-resolved{color:#12663f}
+html[data-theme="light"] .source-pill.source-ml{background:#ddf4f1;border-color:#a8ddd6;color:#0b5f57}
+html[data-theme="light"] .source-pill.source-rules{background:#e5eefb;border-color:#b9cfec;color:#1f4f8f}
+html[data-theme="light"] .state-pill.live,html[data-theme="light"] .sensor-summary.online{background:#e3f6eb;border-color:#bce5cc;color:#12663f}
+html[data-theme="light"] .state-pill.idle,html[data-theme="light"] .sensor-summary.pending{background:#fff5df;border-color:#f0d9a8;color:#89540b}
+html[data-theme="light"] .ai-pill{background:#e3f6eb;border-color:#9fd9b8;box-shadow:none}
+html[data-theme="light"] .ai-pill .check{color:#fff}
+html[data-theme="light"] .ai-pill.waiting{background:#fff5df;border-color:#f0d9a8}
+html[data-theme="light"] .top-bar{background:#dbe6f1}
+html[data-theme="light"] #agentNotice,html[data-theme="light"] #agentNotice.offline{background:#fff8e8;border-color:#ecd08f;box-shadow:none}
+html[data-theme="light"] #agentNotice.connected{background:#e9f8ef;border-color:#a9dcbe}
+html[data-theme="light"] #agentNotice p,html[data-theme="light"] #agentNotice .agent-install-steps{color:#3e5874}
+html[data-theme="light"] #agentNotice strong,html[data-theme="light"] #agentNotice .agent-install-steps strong{color:#7d4c05}
+html[data-theme="light"] #agentNotice.connected strong{color:#12663f}
+html[data-theme="light"] .sensor-popover label,html[data-theme="light"] .user-pop label{color:#526b85}
+html[data-theme="light"] .account-trigger,html[data-theme="light"] .account-trigger:hover,html[data-theme="light"] .user-menu[open] .account-trigger{background:#fff;border-color:#cbd9e8;color:#173b5d}
+html[data-theme="light"] .user-count-card strong,html[data-theme="light"] .admin-users-heading span{color:#0b5c8a}
+html[data-theme="light"] .admin-users-panel .admin-users-list{border-color:#d5e1ed}
+html[data-theme="light"] .blocked-email-tools{border-top-color:#d5e1ed}
+html[data-theme="light"] .blocked-email-item{background:#fff0f1;border-color:#f1c8ce}
+html[data-theme="light"] .admin-users-panel #userDirectoryMessage{color:#a92537}
+
 </style>
 </head>
 <body>
@@ -870,35 +922,38 @@ html[data-theme="light"] .empty,html[data-theme="light"] .recent-empty{color:#61
 
 <script>
 (() => {
-  const KEY = "trawiq-theme";
-  const root = document.documentElement;
-  const saved = localStorage.getItem(KEY);
-  const initial = saved === "light" ? "light" : "dark";
+  "use strict";
+
+  /* =====================================================================
+     Light / dark theme (preference is shared with the login page)
+     ===================================================================== */
+  const THEME_KEY = "trawiq-theme";
+
+  // Storage can be blocked by the browser; the dashboard must still start.
+  function savedTheme() {
+    try { return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark"; } catch { return "dark"; }
+  }
+
   function applyTheme(theme) {
-    root.dataset.theme = theme;
-    document.querySelectorAll("[data-theme-toggle]").forEach(button => {
-      const light = theme === "light";
-      button.innerHTML = '<span class="theme-icon" aria-hidden="true">' + (light ? '☀️' : '🌙') + '</span><span>' + (light ? 'Light mode' : 'Dark mode') + '</span>';
+    const light = theme === "light";
+    document.documentElement.dataset.theme = theme;
+    for (const button of document.querySelectorAll("[data-theme-toggle]")) {
+      button.innerHTML = '<span class="theme-icon" aria-hidden="true">' + (light ? "☀️" : "🌙") + "</span><span>" + (light ? "Light mode" : "Dark mode") + "</span>";
       button.setAttribute("aria-label", light ? "Switch to dark mode" : "Switch to light mode");
       button.setAttribute("aria-pressed", String(light));
-    });
+    }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = theme === "light" ? "#f2f6fc" : "#040a18";
+    if (meta) meta.content = light ? "#f2f6fc" : "#040a18";
   }
-  applyTheme(initial);
-  document.addEventListener("click", event => {
-    const button = event.target.closest("[data-theme-toggle]");
-    if (!button) return;
-    const next = root.dataset.theme === "light" ? "dark" : "light";
-    localStorage.setItem(KEY, next);
-    applyTheme(next);
-  });
-})();
-</script>
 
-<script>
-(() => {
-  "use strict";
+  function toggleTheme() {
+    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    try { localStorage.setItem(THEME_KEY, next); } catch { /* applies to this page view only */ }
+    applyTheme(next);
+  }
+
+  applyTheme(savedTheme());
+  for (const button of document.querySelectorAll("[data-theme-toggle]")) button.addEventListener("click", toggleTheme);
 
   /* =====================================================================
      Configuration & state
@@ -2003,7 +2058,7 @@ html[data-theme="light"] .empty,html[data-theme="light"] .recent-empty{color:#61
     if (!dialog) {
       dialog = document.createElement("dialog");
       dialog.id = "userDetailsDialog";
-      dialog.style.cssText = "width:min(900px,94vw);max-height:88vh;overflow:auto;border:1px solid #245080;border-radius:14px;background:#07172d;color:#e6f1ff;padding:22px;box-shadow:0 24px 70px #000b";
+      dialog.style.cssText = "width:min(900px,94vw);max-height:88vh;overflow:auto;border:1px solid var(--dialog-line);border-radius:14px;background:var(--dialog-bg);color:var(--dialog-text);padding:22px;box-shadow:0 24px 70px #000b";
       dialog.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="userDetailsTitle" style="margin:0">User details</h2><button id="closeUserDetails" class="ghost small" type="button">Close</button></div><div id="userDetailsSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:16px 0"></div><h3 style="font-size:13px">Login / Logout History</h3><div style="overflow:auto"><table style="width:100%;border-collapse:collapse;min-width:650px"><thead><tr><th>Login</th><th>Logout / Last seen</th><th>Duration</th><th>Status</th><th>IP address</th><th>Browser / Device</th></tr></thead><tbody id="userSessionHistory"></tbody></table></div>';
       dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
       document.body.appendChild(dialog);
@@ -2031,8 +2086,8 @@ html[data-theme="light"] .empty,html[data-theme="light"] .recent-empty{color:#61
       ];
       for (const [label, value] of fields) {
         const card = document.createElement("div");
-        card.style.cssText = "padding:10px;border:1px solid #1d4775;border-radius:8px;background:#0a203e";
-        const title = document.createElement("div"); title.style.cssText = "font-size:10px;color:#8aa3c4"; title.textContent = label;
+        card.style.cssText = "padding:10px;border:1px solid var(--dialog-line);border-radius:8px;background:var(--dialog-card)";
+        const title = document.createElement("div"); title.style.cssText = "font-size:10px;color:var(--muted)"; title.textContent = label;
         const content = document.createElement("strong"); content.style.cssText = "display:block;margin-top:4px;font-size:12px;overflow-wrap:anywhere"; content.textContent = String(value ?? "—");
         card.append(title, content); summary.appendChild(card);
       }
@@ -2048,7 +2103,7 @@ html[data-theme="light"] .empty,html[data-theme="light"] .recent-empty{color:#61
             session.status,
             session.ip_address || "—",
             session.user_agent || "—"
-          ]) { const cell = row.insertCell(); cell.style.cssText = "padding:8px;border-top:1px solid #1b3b60;font-size:10px"; cell.textContent = String(value); }
+          ]) { const cell = row.insertCell(); cell.style.cssText = "padding:8px;border-top:1px solid var(--dialog-line);font-size:10px"; cell.textContent = String(value); }
         }
       }
     } catch (error) {
@@ -2125,7 +2180,7 @@ html[data-theme="light"] .empty,html[data-theme="light"] .recent-empty{color:#61
           const username=row.insertCell(); username.textContent=user.username || "—";
           const email=row.insertCell(); email.textContent=user.email || "—";
           const status=row.insertCell(); status.textContent=user.blocked ? "Blocked" : (!user.is_active ? "Disabled" : (user.is_verified ? "Verified" : "Unverified"));
-          status.style.color = user.blocked || !user.is_active ? "#ff9aa5" : (user.is_verified ? "#6ee7a8" : "#ffd27a");
+          status.style.color = user.blocked || !user.is_active ? "var(--status-bad)" : (user.is_verified ? "var(--status-good)" : "var(--status-warn)");
           const action=row.insertCell();
           const detailsButton=createButton("Details","ghost small",()=>openUserDetails(user.id));
           action.appendChild(detailsButton);
@@ -2149,7 +2204,7 @@ html[data-theme="light"] .empty,html[data-theme="light"] .recent-empty{color:#61
           action.appendChild(blockButton);
           const remove=document.createElement("button");
           remove.type="button"; remove.className="ghost small"; remove.textContent="Delete";
-          remove.style.color="#ff9aa5"; remove.style.borderColor="#7a3445";
+          remove.style.color="var(--status-bad)"; remove.style.borderColor="#7a3445";
           remove.addEventListener("click", async () => {
             if (!window.confirm("Delete the login for " + (user.username || user.email) + "? Existing security history and sensor data will be retained.")) return;
             remove.disabled=true; remove.textContent="Deleting…";
