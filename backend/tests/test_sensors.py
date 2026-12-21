@@ -222,6 +222,36 @@ def test_sensor_heartbeat_persists_actual_packet_telemetry(
     assert len(stored.recent_packets) == 1
 
 
+def test_sensor_listing_returns_only_newest_packets(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    """The full detection window is stored, but the polled response stays small."""
+    payload = _heartbeat_payload()
+    payload["recent_packets"] = [
+        {
+            "timestamp": utc_now().isoformat(),
+            "interface_name": "Wi-Fi",
+            "direction": "OUTBOUND",
+            "src_ip": "192.168.1.20",
+            "dst_ip": "1.1.1.1",
+            "src_port": 50000 + index,
+            "dst_port": 53,
+            "protocol": "UDP",
+            "length": 74,
+        }
+        for index in range(250)
+    ]
+    assert client.post("/api/v1/sensors/heartbeat", json=payload).status_code == 200
+
+    stored = db_session.get(Sensor, "sensor-test-001")
+    assert stored is not None
+    assert len(stored.recent_packets) == 250
+
+    packets = client.get("/api/v1/sensors").json()["items"][0]["recent_packets"]
+    assert [packet["src_port"] for packet in packets] == list(range(50150, 50250))
+
+
 def test_sensor_heartbeat_runs_backend_syn_flood_detection(
     client: TestClient,
     db_session: Session,

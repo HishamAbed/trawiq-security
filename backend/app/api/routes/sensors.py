@@ -25,6 +25,10 @@ from app.schemas.sensor import (
 router = APIRouter(prefix="/api/v1/sensors", tags=["Sensors"])
 logger = logging.getLogger("trawiq.backend.sensor_detection")
 SENSOR_ONLINE_WINDOW = timedelta(seconds=30)
+# Detection keeps up to 1000 packet headers per sensor (about 1 KB each), but the
+# dashboard polls this resource every two seconds and shows at most 50 rows.
+# Returning the full window would exceed the host response limit with a few sensors.
+DASHBOARD_PACKET_LIMIT = 100
 
 
 def _available_interfaces(sensor: Sensor) -> dict[str, dict]:
@@ -34,6 +38,13 @@ def _available_interfaces(sensor: Sensor) -> dict[str, dict]:
         for item in (sensor.interfaces or [])
         if item.get("name") and item.get("can_capture", True)
     }
+
+
+def _sensor_out(sensor: Sensor) -> SensorOut:
+    """Serialize a sensor with only the newest packet headers the dashboard needs."""
+    result = SensorOut.model_validate(sensor)
+    result.recent_packets = result.recent_packets[-DASHBOARD_PACKET_LIMIT:]
+    return result
 
 
 @router.post(
@@ -146,7 +157,7 @@ def list_sensors(
     """List sensors for an authenticated SOC operator."""
     rows = db.scalars(select(Sensor).where(Sensor.tenant_id == tenant_id).order_by(Sensor.last_seen.desc())).all()
     return SensorListResponse(
-        items=[SensorOut.model_validate(sensor) for sensor in rows]
+        items=[_sensor_out(sensor) for sensor in rows]
     )
 
 
@@ -198,4 +209,4 @@ def request_sensor_interface(
             detail="Could not save the interface selection.",
         ) from exc
 
-    return SensorOut.model_validate(sensor)
+    return _sensor_out(sensor)
