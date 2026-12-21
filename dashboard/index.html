@@ -161,6 +161,8 @@ header{
 .admin-users-panel .user-directory-table{min-width:560px;border-collapse:collapse}
 .admin-users-panel .user-directory-table th,.admin-users-panel .user-directory-table td{padding:7px;font-size:9px}
 .admin-users-panel button{width:100%;min-width:0}
+/* Buttons beside other content must not take the whole row. */
+.admin-users-panel .blocked-email-item button,.admin-users-panel .user-directory-table button{width:auto}
 .admin-users-panel #userDirectoryMessage{margin-top:6px;color:#ffb6bd;font-size:9px;overflow-wrap:anywhere}
 
 /* ---------- 4. Layout & KPI cards ---------- */
@@ -585,6 +587,8 @@ html[data-theme="light"] .alert-detail-field strong{color:#183a5b}
 html[data-theme="light"] .alert-detail-event summary{color:#075f91}
 html[data-theme="light"] .alert-detail-empty{border-color:#c3d3e4;color:#526b85}
 html[data-theme="light"] pre{background:#eaf1f9;color:#183a5b}
+html[data-theme="light"] .packet-feed-table tbody tr.packet-row:hover,html[data-theme="light"] .packet-feed-table tbody tr.packet-row:focus{background:#e3f0fb;outline-color:#8dbbdc}
+html[data-theme="light"] .packet-feed-table td.proto{background:transparent;border-color:#e1e9f1;border-width:0 0 1px}
 html[data-theme="light"] .packet-layer{background:#f1f6fc;border-color:#d9e4ef}
 html[data-theme="light"] .packet-layer summary{color:#173b5d}
 html[data-theme="light"] .packet-layer-grid{background:#d9e4ef;border-top-color:#d9e4ef}
